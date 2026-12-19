@@ -35,7 +35,7 @@ test('gallery: public, newest first, paginated, bad page numbers are 404', async
   assert.ok(p1.text.indexOf(`photo-${ids.at(-1)}`) < p1.text.indexOf(`photo-${ids.at(-2)}`), 'newest first');
   assert.match(p1.text, /Page 1 of 2/);
   assert.doesNotMatch(p1.text, /method="post" class="like"/, 'anonymous visitors get no like button');
-  assert.match(p1.text, /Sign in to like/);
+  assert.match(p1.text, /Sign in to applaud/);
   const p2 = await anon.request('/?page=2');
   assert.equal((p2.text.match(/<article class="plate"/g) || []).length, 2);
   for (const bad of ['0', '-1', 'abc', '1.5', '', '1e3', '99999999']) {
@@ -338,6 +338,6 @@ test('most applauded: shows the viewer\'s own like state, so the buttons work fr
   likeAt(app, fan.id, id, daysAgo(1));
   const slot = (html) => html.slice(html.indexOf('applauded__list'), html.indexOf('</section>', html.indexOf('applauded__list')));
   assert.match(slot((await fan.b.request('/')).text), new RegExp(`/gallery/${id}/unlike`));
-  assert.match(slot((await app.browser().request('/')).text), /Sign in to like/);
+  assert.match(slot((await app.browser().request('/')).text), /Sign in to applaud/);
   await app.stop();
 });

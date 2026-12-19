@@ -10,7 +10,9 @@ const accountName = (user) => html`<input type="text" name="account_name" value=
 
 export const profilePage = (ctx, user, { errors = {}, values = {} } = {}) => layout({
   ctx, active: 'profile', title: 'Your account',
-  body: html`<h1 class="headline">Your Account</h1>
+  body: html`<p class="kicker">Subscriber Services &middot; Your Account</p>
+<h1 class="headline">Your Account</h1>
+<p class="byline">By the Subscriptions Desk &middot; Kept strictly confidential</p>
 <p class="deck">Signed in as ${user.username}. Change your details below, or <a href="/u/${user.username}">see your public page</a>.</p>
 <div class="stack">
 <form class="card form" action="/profile/username" method="post" novalidate>
@@ -40,5 +42,6 @@ ${field({ label: 'New password', name: 'new_password', type: 'password', error: 
 <label class="check"><input type="checkbox" name="notify" value="1"${user.notify_comments ? ' checked' : ''}> Email me when someone comments on my photographs</label>
 <button class="btn" type="submit">Save preference</button>
 </form>
-</div>`,
+</div>
+<p class="fine-print">Fine print: we never publish your email address. Confirmation and reset links are sent only to the address on file, and each one expires.</p>`,
 });

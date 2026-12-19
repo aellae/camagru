@@ -14,12 +14,13 @@
 
   function showOneLike(form, state) {
     var button = form.querySelector('button');
-    button.textContent = state.liked ? 'Unlike' : 'Like';
+    button.textContent = '\u2766 ' + (state.liked ? 'Applauded' : 'Applaud') + ' \u00b7 ' + state.likes;
     button.classList.toggle('like__btn--on', state.liked);
     button.setAttribute('aria-pressed', state.liked ? 'true' : 'false');
     form.action = form.action.replace(/\/(un)?like$/, state.liked ? '/unlike' : '/like');
     var holder = form.closest('.plate, .print');
-    holder.querySelector('[data-likes]').textContent = plural(state.likes, 'like');
+    var count = holder.querySelector('[data-likes]');
+    if (count) count.textContent = plural(state.likes, 'like');
   }
 
   function say(el, text) {

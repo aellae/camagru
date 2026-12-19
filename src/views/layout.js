@@ -4,6 +4,34 @@ import { csrfField } from './helpers.js';
 const link = (href, label, active, key) =>
   html`<a href="${href}" class="nav__link${active === key ? ' nav__link--active' : ''}">${label}</a>`;
 
+const QUOTES = [
+  ['A photograph is a secret about a secret.', 'Diane Arbus'],
+  ['The best camera is the one that is with you.', 'Chase Jarvis'],
+  ['Light makes photography. Embrace light.', 'George Eastman'],
+  ['In photography there is a reality so subtle that it becomes more real than reality.', 'Alfred Stieglitz'],
+  ['You do not take a photograph, you make it.', 'Ansel Adams'],
+  ['Photography is the art of frozen time.', 'Anonymous'],
+  ['Look and think before opening the shutter.', 'Ansel Adams'],
+];
+
+// Text columns beside the page on wide screens: an index, an almanac, a quotation and small ads.
+const rails = (user) => {
+  const day = Math.floor(Date.now() / 86400000);
+  const [quote, by] = QUOTES[day % QUOTES.length];
+  return {
+    left: html`<aside class="rail rail--left" aria-label="Around the paper">
+<div class="memo"><h3 class="memo__title">Today&rsquo;s Index</h3><ul class="index"><li><a href="/">Gallery</a><span>Page 1</span></li><li><a href="${user ? '/studio' : '/register'}">${user ? 'The Studio' : 'Subscriptions'}</a><span>Page 2</span></li><li><a href="${user ? '/profile' : '/login'}">${user ? 'Your Account' : 'Sign In'}</a><span>Page 3</span></li></ul></div>
+<div class="memo"><h3 class="memo__title">Hints for Photographers</h3><p>Hold still. Count to three. Then blink.</p></div>
+<div class="memo"><h3 class="memo__title">Markets</h3><p>Cats: up. Selfies: steady. Blurry thumbs: down sharply.</p></div>
+</aside>`,
+    right: html`<aside class="rail rail--right" aria-label="Notices">
+<div class="memo memo--quote"><h3 class="memo__title">Quotation of the Day</h3><p>&ldquo;${quote}&rdquo;</p><p class="memo__by">&mdash; ${by}</p></div>
+<div class="memo"><h3 class="memo__title">Classifieds</h3><p><strong>FOR SALE:</strong> one top hat, lightly used in overlays.</p><p><strong>SITUATIONS VACANT:</strong> models, mascots and moustaches.</p></div>
+<div class="memo"><h3 class="memo__title">Obituaries</h3><p>The red-eye effect, who is survived by its many flashes.</p></div>
+</aside>`,
+  };
+};
+
 // Page shell: masthead, nav, flash message, main section, footer.
 // ctx is optional (error pages may render without a session).
 export function layout({ ctx, title, body, active = '', scripts = [], head = '' }) {
@@ -13,6 +41,9 @@ export function layout({ ctx, title, body, active = '', scripts = [], head = '' 
     ? html`<span class="who">Signed in as <a href="/profile">${user.username}</a></span>
       <form action="/logout" method="post" class="inline">${csrfField(ctx)}<button class="nav__button" type="submit">Log out</button></form>`
     : html`${link('/login', 'Sign in', active, 'login')}${link('/register', 'Subscribe', active, 'register')}`;
+
+  const wide = !['login', 'register', 'studio'].includes(active);
+  const side = wide ? rails(user) : null;
 
   return html`<!doctype html>
 <html lang="en">
@@ -28,6 +59,11 @@ ${head}
 </head>
 <body class="page--${active || 'plain'}">
 <svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+  <filter id="rough" x="-2%" y="-2%" width="104%" height="104%"><feTurbulence type="fractalNoise" baseFrequency=".04" numOctaves="2" seed="3" result="t"/><feDisplacementMap in="SourceGraphic" in2="t" scale="1.5"/></filter>
+  <filter id="newsprint" x="0" y="0" width="100%" height="100%" color-interpolation-filters="sRGB">
+    <feColorMatrix type="matrix" values=".33 .59 .11 0 0  .33 .59 .11 0 0  .33 .59 .11 0 0  0 0 0 1 0"/>
+    <feComponentTransfer><feFuncR type="table" tableValues=".24 .33 .55 .80 .97 1"/><feFuncG type="table" tableValues=".17 .25 .46 .72 .91 .96"/><feFuncB type="table" tableValues=".11 .17 .33 .55 .74 .80"/></feComponentTransfer>
+  </filter>
   <filter id="halftone" x="0" y="0" width="100%" height="100%" color-interpolation-filters="sRGB">
     <feColorMatrix type="saturate" values="0" result="grey"/>
     <feComponentTransfer in="grey" result="punchy"><feFuncR type="linear" slope="1.35" intercept="-.12"/><feFuncG type="linear" slope="1.35" intercept="-.12"/><feFuncB type="linear" slope="1.35" intercept="-.12"/></feComponentTransfer>
@@ -37,12 +73,14 @@ ${head}
     <feComponentTransfer in="diff"><feFuncR type="discrete" tableValues=".17 .93"/><feFuncG type="discrete" tableValues=".12 .88"/><feFuncB type="discrete" tableValues=".08 .76"/><feFuncA type="linear" slope="0" intercept="1"/></feComponentTransfer>
   </filter>
 </svg>
+<div class="sheet">
 <header class="masthead">
   <div class="masthead__row">
     <div class="box"><strong>Vol. I, Issue Nº 1</strong><br>Price: free<br>Printed daily</div>
     <a class="masthead__title" href="/">The Camagru Gazette</a>
     <div class="box box--right"><strong>Weather forecast</strong><br>Clear skies. Good light for portraits.</div>
   </div>
+  <p class="motto">&ldquo;All the photographs that are fit to print&rdquo;</p>
   <div class="dateline"><span>Vol. I</span><span>${new Date().toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}</span><span>Price: free</span></div>
   <div class="masthead__bar">
     <nav class="nav" aria-label="Main">${link('/', 'Gallery', active, 'gallery')}${user ? link('/studio', 'Take a photo', active, 'studio') : ''}</nav>
@@ -51,9 +89,11 @@ ${head}
 </header>
 <main class="page">
 ${flash ? html`<p class="notice notice--${flash.kind === 'error' ? 'error' : 'ok'}" role="${flash.kind === 'error' ? 'alert' : 'status'}">${flash.text}</p>` : ''}
-${body}
+${wide ? html`<div class="page__grid">${side.left}<div class="page__main">${body}</div>${side.right}</div>` : body}
 </main>
-<footer class="footer">Printed daily by the Camagru press. Every photograph is developed on the server.</footer>
+<footer class="footer">Printed daily by the Camagru press. Every photograph is developed on the server.
+<span class="footer__more">Published by the Camagru Press &middot; Letters to the Editor are welcome beneath every photograph &middot; No part of this paper may be reproduced without the photographer&rsquo;s consent &middot; Corrections are printed on request.</span></footer>
+</div>
 <script src="/js/forms.js" defer></script>
 ${scripts.map((src) => html`<script src="${src}" defer></script>`)}
 </body>

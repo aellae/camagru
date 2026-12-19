@@ -27,6 +27,10 @@ Data lives in two Docker volumes (`db-data`, `uploads`). `docker compose down -v
 
 Without Docker (Node 22.13+): `cp .env.example .env`, set `SMTP_HOST=localhost`, then `npm start`.
 
+## Demo account
+
+`make seed` (or `npm run seed` without Docker) creates a confirmed account, **`demo` / `Demo-Pass123`**, so you can sign in without the email step. It is idempotent. The password is public, so don't run it on a real deployment.
+
 ## Tests
 
 ```sh

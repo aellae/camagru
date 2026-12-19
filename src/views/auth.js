@@ -8,7 +8,9 @@ const rules = html`<ul class="rules">${PASSWORD_RULES.map((r) => html`<li>${r}</
 
 export const registerPage = (ctx, { values = {}, errors = {} } = {}) => layout({
   ctx, active: 'register', title: 'Subscribe',
-  body: html`<h1 class="headline">Subscribe to the Gazette</h1>
+  body: html`<p class="kicker">Classified &middot; Subscriptions</p>
+<h1 class="headline">Subscribe to the Gazette</h1>
+<p class="byline">By our Circulation Desk &middot; Filed this morning</p>
 <p class="deck">One account, one email address, one very fine username. We send a confirmation link before the account opens.</p>
 <form class="card form" action="/register" method="post" novalidate>
 ${csrfField(ctx)}${formError(errors.form)}
@@ -23,14 +25,18 @@ ${rules}
 
 export const checkInboxPage = (ctx) => layout({
   ctx, title: 'Check your inbox',
-  body: html`<h1 class="headline">Check Your Inbox</h1>
+  body: html`<p class="kicker">Special Delivery</p>
+<h1 class="headline">Check Your Inbox</h1>
 <p class="deck">If that address can open an account, a message is on its way. Open the link inside within 24 hours to activate it.</p>
-<p><a href="/login">Back to sign in</a></p>`,
+<p><a href="/login">Back to sign in</a></p>
+<p class="fine-print">Nothing in the post? Look in the spam folder, where the best letters sometimes end up.</p>`,
 });
 
 export const loginPage = (ctx, { values = {}, error = null, unverified = false } = {}) => layout({
   ctx, active: 'login', title: 'Sign in',
-  body: html`<h1 class="headline">Subscribers, Sign In</h1>
+  body: html`<p class="kicker">Members&rsquo; Entrance</p>
+<h1 class="headline">Subscribers, Sign In</h1>
+<p class="byline">By our Staff Correspondent</p>
 <p class="deck">Sign in to take photographs, applaud and write to the editor.</p>
 <form class="card form" action="/login" method="post" novalidate>
 ${csrfField(ctx)}${formError(error)}
@@ -44,7 +50,8 @@ ${field({ label: 'Password', name: 'password', type: 'password', autocomplete: '
 
 export const resendPage = (ctx, { values = {}, error = null } = {}) => layout({
   ctx, title: 'Confirm your account',
-  body: html`<h1 class="headline">Confirm Your Account</h1>
+  body: html`<p class="kicker">Public Notice</p>
+<h1 class="headline">Confirm Your Account</h1>
 <p class="deck">Enter your email address and we will send the confirmation link again.</p>
 <form class="card form" action="/resend" method="post" novalidate>
 ${csrfField(ctx)}
@@ -55,7 +62,8 @@ ${field({ label: 'Email address', name: 'email', type: 'email', value: values.em
 
 export const forgotPage = (ctx, { values = {}, error = null } = {}) => layout({
   ctx, title: 'Forgot password',
-  body: html`<h1 class="headline">Forgot Your Password?</h1>
+  body: html`<p class="kicker">Lost &amp; Found</p>
+<h1 class="headline">Forgot Your Password?</h1>
 <p class="deck">Enter your email address. If it belongs to an account, we send a link to choose a new password.</p>
 <form class="card form" action="/forgot" method="post" novalidate>
 ${csrfField(ctx)}
@@ -66,14 +74,16 @@ ${field({ label: 'Email address', name: 'email', type: 'email', value: values.em
 
 export const forgotSentPage = (ctx) => layout({
   ctx, title: 'Check your inbox',
-  body: html`<h1 class="headline">Check Your Inbox</h1>
+  body: html`<p class="kicker">Special Delivery</p>
+<h1 class="headline">Check Your Inbox</h1>
 <p class="deck">If that address belongs to an account, a message is on its way. The link works once and expires in one hour.</p>
 <p><a href="/login">Back to sign in</a></p>`,
 });
 
 export const resetPage = (ctx, { token, error = null } = {}) => layout({
   ctx, title: 'Choose a new password',
-  body: html`<h1 class="headline">Choose a New Password</h1>
+  body: html`<p class="kicker">Security Bulletin</p>
+<h1 class="headline">Choose a New Password</h1>
 <form class="card form" action="/reset/${token}" method="post" novalidate>
 ${csrfField(ctx)}
 ${field({ label: 'New password', name: 'password', type: 'password', error, autocomplete: 'new-password', maxlength: 128 })}
@@ -85,7 +95,8 @@ ${field({ label: 'Repeat the password', name: 'password2', type: 'password', aut
 
 export const resetInvalidPage = (ctx) => layout({
   ctx, title: 'Link expired',
-  body: html`<h1 class="headline">Link Expired</h1>
+  body: html`<p class="kicker">Late Edition</p>
+<h1 class="headline">Link Expired</h1>
 <p class="deck">That reset link is invalid or has already been used.</p>
 <p><a href="/forgot">Request a new link</a></p>`,
 });

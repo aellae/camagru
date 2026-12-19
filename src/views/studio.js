@@ -17,7 +17,9 @@ const shot = (ctx, photo) => html`<li class="shot">
 
 export const studioPage = (ctx, { overlays, photos }) => layout({
   ctx, active: 'studio', title: 'Studio', scripts: ['/js/ajax.js', '/js/studio.js'],
-  body: html`<h1 class="headline">The Studio</h1>
+  body: html`<p class="kicker">Arts &amp; Leisure &middot; Darkroom Report</p>
+<h1 class="headline">The Studio</h1>
+<p class="byline">By our Special Photographer &middot; Developed on the server</p>
 <p class="deck">Pick an overlay if you like, strike a pose, and the press does the rest. The final photograph is composed on the server.</p>
 <div class="studio" data-csrf="${csrfToken(ctx)}" data-endpoint="/photos">
 <section class="studio__main" aria-label="Camera and overlays">
@@ -94,6 +96,7 @@ ${[['none', 'Plain'], ['sepia', 'Sepia'], ['mono', 'Wire photo'], ['halftone', '
 <p class="side__empty" id="no-photos"${photos.length ? ' hidden' : ''}>Nothing on file yet. Your first photograph will appear here.</p>
 <ul class="shots" id="shots">${photos.map((p) => shot(ctx, p))}</ul>
 <p class="field__hint">Only you can delete your photographs. Each one also appears in the public gallery.</p>
+<div class="memo"><h3 class="memo__title">Photographer&rsquo;s Notes</h3><ul><li>Face a window: daylight flatters every sitter.</li><li>Wire photo and halftone suit dramatic overlays best.</li><li>A good headline is worth a thousand pixels.</li></ul></div>
 </aside>
 </div>`,
 });

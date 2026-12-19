@@ -22,7 +22,11 @@ re: fclean all
 logs:
 	$(COMPOSE) logs -f
 
+# Create the demo account (demo / Demo-Pass123) in the running stack. Development only.
+seed:
+	$(COMPOSE) exec web node --disable-warning=ExperimentalWarning src/seed.js
+
 test:
 	npm test
 
-.PHONY: all $(NAME) clean fclean re logs test
+.PHONY: all $(NAME) clean fclean re logs seed test
