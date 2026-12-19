@@ -293,6 +293,23 @@ a:hover { color: var(--ink); }
   :root:not([data-theme="light"]) {
   --ink: #eadfc4;
   --paper: #1c1610;
+
+/* Sign in and subscribe fit one screen: no page scroll. */
+.page--login, .page--register { min-height: 100vh; min-height: 100dvh; height: 100vh; height: 100dvh; overflow: hidden; }
+.page--login .masthead, .page--register .masthead { padding-top: 10px; }
+.page--login .box, .page--register .box { display: none; }
+.page--login .masthead__title, .page--register .masthead__title { font-size: 44px; }
+.page--login .masthead__bar, .page--register .masthead__bar { margin-top: 6px; padding: 4px; }
+.page--login .page, .page--register .page { padding-top: 14px; padding-bottom: 14px; min-height: 0; display: flex; flex-direction: column; justify-content: center; }
+.page--login .headline, .page--register .headline { font-size: clamp(30px, 5vh, 48px); margin-bottom: 4px; }
+.page--login .deck, .page--register .deck { font-size: 16px; }
+.page--login .form, .page--register .form { margin-top: 12px; gap: 10px; padding: 16px 20px; }
+.page--login .field, .page--register .field { gap: 3px; }
+.page--login .field input, .page--register .field input { min-height: 40px; }
+.page--login .footer, .page--register .footer { padding: 8px 0 10px; font-size: 12px; }
+.page--register .rules { display: grid; grid-template-columns: 1fr 1fr; column-gap: 20px; font-size: 13px; }
+.page--register .field__hint { font-size: 13px; }
+@media (max-height: 760px) { .page--login .deck, .page--register .deck { display: none; } }
   --card: #2a2118;
   --muted: #b9a88e;
   --red: #e8806a;
