@@ -280,3 +280,34 @@ test('overlay placement: default unchanged, custom placement changes the result,
   assert.equal(rows(app), before, 'nothing stored for refused requests');
   await app.stop();
 });
+
+test('printing process: whitelisted, applied on the server, unknown names refused', async () => {
+  const app = await startAccountApp();
+  const b = await member(app);
+  const png = solidPng(64, 48, [30, 30, 200, 255]);
+  const post = async (fields) => {
+    const t = await tokenOf(b);
+    const body = new FormData();
+    body.append('overlay', 'border');
+    body.append('image', new Blob([png]), 'a.png');
+    for (const [k, v] of Object.entries(fields)) body.append(k, v);
+    return b.request('/photos', { method: 'POST', headers: { 'x-csrf-token': t, accept: 'application/json' }, body });
+  };
+  const pixel = (res) => decodePng(readFileSync(join(app.cfg.uploadsDir, JSON.parse(res.text).url.split('/').pop()))).data.subarray(20 * 4 + 200 * 640 * 4, 20 * 4 + 200 * 640 * 4 + 3);
+
+  const plain = await post({});
+  assert.deepEqual([...pixel(plain)], [30, 30, 200]);
+  assert.deepEqual([...pixel(await post({ filter: 'none' }))], [30, 30, 200]);
+  const sep = [...pixel(await post({ filter: 'sepia' }))];
+  assert.ok(sep[0] >= sep[1] && sep[1] >= sep[2], `sepia ${sep}`);
+  const mono = [...pixel(await post({ filter: 'mono' }))];
+  assert.equal(mono[0], mono[1]);
+  const before = rows(app);
+  for (const bad of ['Sepia', 'rainbow', '../x', 'sepia,mono', ' sepia', 'constructor', '__proto__', 'toString']) {
+    const res = await post({ filter: bad });
+    assert.equal(res.status, 400, bad);
+    assert.match(JSON.parse(res.text).error, /printing process/i);
+  }
+  assert.equal(rows(app), before);
+  await app.stop();
+});

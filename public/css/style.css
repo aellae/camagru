@@ -187,3 +187,11 @@ a:hover { color: var(--ink); }
 .share__copy { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .share__copy label { font: 13px var(--type); letter-spacing: 1px; text-transform: uppercase; }
 .share__copy input { flex: 1 1 240px; min-width: 0; min-height: 44px; padding: 0 10px; border: 1.5px solid var(--ink); background: #fffaf0; color: var(--ink); font: 14px var(--type); }
+.process { border: 1px solid var(--ink); padding: 10px 14px 12px; margin: 16px 0 0; }
+.process legend { font: 900 18px var(--head); padding: 0 8px; }
+.process__row { display: flex; flex-wrap: wrap; gap: 10px; }
+.process__option { cursor: pointer; }
+.process__option input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.process__option span { display: inline-flex; align-items: center; min-height: 44px; padding: 0 16px; border: 1.5px solid var(--ink); font: 13px var(--type); letter-spacing: 1px; text-transform: uppercase; }
+.process__option input:checked + span { background: var(--ink); color: var(--paper); }
+.process__option input:focus-visible + span { outline: 3px solid var(--red); outline-offset: 2px; }

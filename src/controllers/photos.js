@@ -6,6 +6,7 @@ import { sendFile } from '../core/static.js';
 import { composePhoto, DEFAULT_PLACEMENT, SCALE_MIN, SCALE_MAX } from '../core/image.js';
 import { PngError } from '../core/png.js';
 import { guard } from '../core/throttle.js';
+import { FILTER_NAMES } from '../core/filters.js';
 import * as images from '../models/images.js';
 
 const FILE_NAME = /^[a-f0-9]{32}\.png$/;
@@ -71,12 +72,14 @@ export async function createPhoto(ctx) {
   if (!overlay) return reject(ctx, 400, 'Choose an overlay first.');
   const file = ctx.files.image;
   if (!file) return reject(ctx, 400, 'Choose a PNG image first.');
+  const filter = ctx.form.filter === undefined || ctx.form.filter === '' ? 'none' : ctx.form.filter;
+  if (typeof filter !== 'string' || !FILTER_NAMES.includes(filter)) return reject(ctx, 400, 'Choose one of the printing processes listed.');
   const placement = placementOf(ctx.form);
   if (!placement) return reject(ctx, 400, 'The overlay position is not valid.');
 
   let png;
   try {
-    png = composePhoto(file.data, overlay.image, placement); // decode, crop, resize, overlay, re-encode
+    png = composePhoto(file.data, overlay.image, placement, filter); // decode, crop, resize, overlay, re-encode
   } catch (err) {
     if (err instanceof PngError) return reject(ctx, 400, err.message);
     throw err;

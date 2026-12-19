@@ -92,6 +92,7 @@ Done:
 - **AJAX:** like, unlike, comment and delete update the page without reloading (`public/js/ajax.js`, `gallery.js`, `studio.js`). Every action is still a normal form, so the site works without JavaScript.
 - **Infinite scroll** in the gallery, with the numbered page links as the fallback.
 - **Move and resize the overlay** before capturing: drag it, pinch, use the mouse wheel, the size slider or the arrow keys. The browser sends the centre (`cx`, `cy`) and `scale`. The server checks the ranges (centre 0 to 1, scale 0.25 to 3) and draws the overlay the same way, with premultiplied-alpha resampling so edges stay clean.
+- **Printing processes:** sepia, black-and-white wire photo, and a newspaper halftone (a 45 degree grid of ink dots whose size follows the shading). They are applied on the server to the finished photograph (`src/core/filters.js`). The live view approximates them with CSS filters.
 - **Social sharing** on each photograph page: share links for X, Facebook, WhatsApp and email, a copy-link field, the device share sheet where available, and Open Graph tags so shared links show the photo. No third-party scripts are loaded.
 
 Ideas not done are in `ROADMAP.md`, Phase 7.

@@ -44,6 +44,13 @@ ${csrfField(ctx)}
 ${overlays.map((o) => html`<label class="overlay"><input type="radio" name="overlay" value="${o.id}"><span class="overlay__thumb"><img src="/overlays/${o.id}.png" width="160" height="120" alt=""></span><span class="overlay__name">${o.name}</span></label>`)}
 </div>
 </fieldset>
+<fieldset class="process">
+<legend>Printing Process</legend>
+<div class="process__row">
+${[['none', 'Plain'], ['sepia', 'Sepia'], ['mono', 'Wire photo'], ['halftone', 'Halftone']].map(([value, label]) => html`<label class="process__option"><input type="radio" name="filter" value="${value}"${value === 'none' ? ' checked' : ''}><span>${label}</span></label>`)}
+</div>
+<p class="field__hint" id="process-hint">Applied to the finished photograph by the press. The halftone dots only appear in the final print.</p>
+</fieldset>
 <div class="offer">
 <div class="offer__text"><strong>Special Offer</strong><span>One photograph, postpaid, entirely free.</span></div>
 <div class="offer__actions">

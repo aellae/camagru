@@ -102,7 +102,7 @@ A bonus counts only if it is useful, fully functional, technically sound and coh
 
 ### Tier 2: stand-out extras that fit the newspaper theme
 - [x] **Move and resize the overlay** before capture (done: drag, pinch, wheel, slider, arrow keys; server validates and applies the same numbers) (medium). Drag and pinch on a canvas, send position and scale to the server, validate the ranges server-side
-- [ ] **Sepia / halftone "print" filters** applied server-side to the final image (medium). Reuses the PNG pipeline
+- [x] **Sepia / wire-photo / halftone "print" filters** applied server-side to the final image (done: `src/core/filters.js`) (medium). Reuses the PNG pipeline
 - [ ] **Photo headlines** (easy). The author writes a newspaper-style headline, stored in the DB and escaped on output
 - [ ] **Public profile pages** (easy): "All photographs by mira_k"
 - [ ] **"Most applauded this week"** front-page slot (easy to medium)

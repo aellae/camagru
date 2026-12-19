@@ -76,6 +76,13 @@
       });
   }
 
+  // The live view approximates each printing process with a CSS filter. The real one runs on the server.
+  var LOOKS = { none: '', sepia: 'sepia(1)', mono: 'grayscale(1) contrast(1.15)', halftone: 'grayscale(1) contrast(1.8)' };
+  var frame = document.querySelector('.viewfinder__frame');
+  form.addEventListener('change', function (event) {
+    if (event.target.name === 'filter') frame.style.filter = LOOKS[event.target.value] || '';
+  });
+
   // --- Overlay placement ---------------------------------------------------------------------
   // The overlay is drawn at `scale` times its size with its centre at (cx, cy), both as fractions of
   // the frame. The server applies exactly the same numbers to the final photograph.
@@ -215,7 +222,7 @@
     img.src = photo.url;
     img.width = 160;
     img.height = 120;
-    var date = new Date(photo.createdAt).toLocaleString();
+    var date = new Date(photo.createdAt).toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'UTC' }) + ' UTC';
     img.alt = 'Your photograph from ' + date;
 
     var bar = document.createElement('div');
@@ -223,7 +230,7 @@
     var time = document.createElement('time');
     time.dateTime = photo.createdAt;
     time.title = date;
-    time.textContent = new Date(photo.createdAt).toLocaleString([], { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+    time.textContent = new Date(photo.createdAt).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'UTC' });
 
     var del = document.createElement('form');
     del.action = photo.deleteUrl;
@@ -260,6 +267,7 @@
       .then(function (blob) {
         var data = new FormData();
         data.append('overlay', overlay.value);
+        data.append('filter', form.querySelector('input[name="filter"]:checked').value);
         data.append('cx', fields.cx.value);
         data.append('cy', fields.cy.value);
         data.append('scale', fields.scale.value);

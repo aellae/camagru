@@ -1,4 +1,5 @@
 import { decodePng, encodePng } from './png.js';
+import { applyFilter } from './filters.js';
 
 // Every stored photograph is exactly this size (4:3), whatever was uploaded.
 export const PHOTO_WIDTH = 640;
@@ -170,10 +171,11 @@ export function placeOverlay(overlay, { cx, cy, scale } = DEFAULT_PLACEMENT) {
 
 // The whole server-side pipeline: uploaded or captured PNG bytes in, finished PNG bytes out.
 // Throws PngError for anything that is not an acceptable PNG.
-export function composePhoto(pngBytes, overlay, placement = DEFAULT_PLACEMENT) {
+export function composePhoto(pngBytes, overlay, placement = DEFAULT_PLACEMENT, filter = 'none') {
   const source = decodePng(pngBytes);
   flatten(source.data, [255, 255, 255]);
   const photo = coverResize(source, PHOTO_WIDTH, PHOTO_HEIGHT);
   overlayOver(photo, placeOverlay(overlay, placement));
+  applyFilter(photo, filter); // the printing process covers the whole finished picture
   return encodePng(photo, { alpha: false });
 }
