@@ -185,7 +185,7 @@
 
     var nativeShare = document.getElementById('share-native');
     if (navigator.share) {
-      nativeShare.hidden = false;
+      nativeShare.parentNode.hidden = false;
       nativeShare.addEventListener('click', function () {
         // A closed share sheet rejects the promise; that is not an error worth showing.
         navigator.share({ title: nativeShare.dataset.title, url: nativeShare.dataset.url }).catch(function () {});

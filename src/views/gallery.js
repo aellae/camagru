@@ -2,7 +2,13 @@ import { html } from '../core/view.js';
 import { layout } from './layout.js';
 import { csrfField } from './helpers.js';
 
-export const when = (iso) => `${new Date(iso).toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'UTC' })} UTC`;
+// Newspaper style, UTC: "19 Dec · 16:32".
+export const when = (iso) => {
+  const d = new Date(iso);
+  const day = d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' });
+  const time = d.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', hour12: false, timeZone: 'UTC' });
+  return `${day} \u00b7 ${time}`;
+};
 const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
 
 // Like or unlike button for signed-in users; a sign-in prompt for visitors.
@@ -115,15 +121,13 @@ const shareLinks = (ctx, p) => {
   const url = `${ctx.cfg.baseUrl}/gallery/${p.id}`;
   const u = encodeURIComponent(url);
   const t = encodeURIComponent(SHARE_TEXT(p));
-  return html`<section class="share" aria-labelledby="share-title">
-<h2 id="share-title">Share this photograph</h2>
-<ul class="share__links">
-<li><a href="https://twitter.com/intent/tweet?url=${u}&amp;text=${t}" target="_blank" rel="noopener noreferrer">X</a></li>
-<li><a href="https://www.facebook.com/sharer/sharer.php?u=${u}" target="_blank" rel="noopener noreferrer">Facebook</a></li>
-<li><a href="https://wa.me/?text=${t}%20${u}" target="_blank" rel="noopener noreferrer">WhatsApp</a></li>
-<li><a href="mailto:?subject=${t}&amp;body=${u}">Email</a></li>
-<li><button type="button" class="share__native" id="share-native" data-title="${SHARE_TEXT(p)}" data-url="${url}" hidden>Share&hellip;</button></li>
-</ul>
+  return html`<section class="share" aria-label="Share this photograph">
+<p class="share__links">Send by wire:
+<a href="https://twitter.com/intent/tweet?url=${u}&amp;text=${t}" target="_blank" rel="noopener noreferrer">X</a> &middot;
+<a href="https://www.facebook.com/sharer/sharer.php?u=${u}" target="_blank" rel="noopener noreferrer">Facebook</a> &middot;
+<a href="https://wa.me/?text=${t}%20${u}" target="_blank" rel="noopener noreferrer">WhatsApp</a> &middot;
+<a href="mailto:?subject=${t}&amp;body=${u}">Email</a>
+<span class="share__native-wrap" hidden>&middot; <button type="button" class="share__native" id="share-native" data-title="${SHARE_TEXT(p)}" data-url="${url}">More&hellip;</button></span></p>
 <div class="share__copy"><label for="share-url">Link</label><input id="share-url" type="text" readonly value="${url}"><button type="button" class="btn" id="share-copy">Copy link</button></div>
 <p class="ajax-msg" id="share-msg" role="status" hidden></p>
 </section>`;
@@ -154,7 +158,7 @@ export const photoPage = (ctx, { photo: p, comments }) => layout({
 ${p.headline ? html`<h1 class="headline headline--photo">${p.headline}</h1>` : ''}
 <p class="byline">Photographed by ${p.username} &middot; Printed ${when(p.created_at)}</p>
 <article class="print">
-<img src="/photos/${p.filename}" width="640" height="480" alt="${altOf(p)}">
+<div class="print__img"><img src="/photos/${p.filename}" width="640" height="480" alt="${altOf(p)}"></div>
 <div class="plate__bar"><span class="plate__by">${byline(p)}</span><time datetime="${p.created_at}">${when(p.created_at)}</time></div>
 <div class="plate__bar"><span data-likes>${plural(p.likes, 'like')}</span>${likeControl(ctx, p, `/gallery/${p.id}`)}</div>
 </article>

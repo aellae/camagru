@@ -765,3 +765,29 @@ body { background: #5e5039; background-image: none; }
 /* The viewfinder shows exactly the treatment the gallery prints */
 .viewfinder video, .viewfinder img#upload-preview { filter: none; }
 .viewfinder__frame { --look: none; filter: var(--look) contrast(1.5) brightness(.96) url(#newsprint); }
+
+/* ---- Gazette pass 6: fixed 3px screen, wire line, quieter forms ---- */
+/* Screen: fixed 3px dots at any display size (no scaling); the overlay is oversized so the 45-degree turn still covers the photo */
+.plate > a::after, .print__img::after {
+  inset: -25%; transform: rotate(45deg); background: radial-gradient(circle, #2b2118 35%, transparent 37%) 0 0 / 3px 3px;
+}
+.print::after { display: none; }
+.print__img { position: relative; overflow: hidden; }
+.print__img img { display: block; width: 100%; height: auto; }
+.print__img::after { content: ""; position: absolute; pointer-events: none; z-index: 1; mix-blend-mode: multiply; opacity: .22; }
+
+/* Share: a line of small-caps text links; only "Copy link" is a button */
+.share h2 { display: none; }
+.share__links { display: block; margin: 0 0 12px; padding: 0; font: italic 15px var(--body); font-variant: small-caps; letter-spacing: .06em; }
+.share__links a, .share__native { display: inline; min-height: 0; padding: 0; border: 0; background: none; color: var(--ink); font: inherit; font-variant: small-caps; letter-spacing: inherit; text-transform: none; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.share__links a:hover, .share__native:hover { background: none; color: var(--red); }
+
+/* Headline form: just a top rule; comment form: thin dotted and compact */
+.headline-form { max-width: 680px; border: 0; border-top: 1px solid var(--ink); padding: 12px 0 0; margin-top: 20px; }
+.comments .form { border: 1px dotted var(--ink); padding: 12px 14px; }
+
+/* Delete sits at the end of the byline, as a small-caps text link */
+.letter__delete { display: inline; margin: 0 0 0 6px; }
+.letter__delete button { min-height: 0; min-width: 0; padding: 0; font: italic 13px var(--body); font-variant: small-caps; letter-spacing: .06em; text-decoration: none; color: var(--red); }
+.letter__delete button::before { content: "\00b7\00a0"; color: var(--muted); }
+.letter__delete button:hover { color: var(--ink); text-decoration: underline; }
