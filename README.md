@@ -30,7 +30,7 @@ Without Docker (Node 22.13+): `cp .env.example .env`, set `SMTP_HOST=localhost`,
 ## Tests
 
 ```sh
-npm test   # node:test, no dependencies, 136 tests
+npm test   # node:test, no dependencies, 164 tests
 ```
 
 Covers HTML escaping, routing, schema, sessions and CSRF, SMTP, accounts, the PNG decoder and encoder (all color types and depths, interlacing, hostile files), the image pipeline, uploads, gallery, likes, comments, and a security suite (SQL injection, traversal, throttling, headers, authorization).
@@ -84,6 +84,73 @@ test/                node:test suites
 - *Capture button inactive until an overlay is chosen:* `public/js/studio.js` keeps `disabled` set. The server also rejects a missing or unknown overlay.
 - *Quiet consoles:* mistyped forms re-render with status 200 (browsers log every 4xx page as an error). Genuine faults keep real statuses (404, 403 CSRF, 429 lockout). The server logs only unexpected 500s.
 - *Browsers:* tested in current Chrome. The code uses `fetch`, `canvas.toBlob` and CSS grid, so it targets current browsers rather than Chrome 46 or Firefox 41.
+
+## Defense checklist
+
+Tick these off in order before the evaluation. Everything is checked against subject v4.1.
+
+### Before the evaluator arrives
+- [ ] `git status` is clean, `git log` shows the work, and `git ls-files | grep -x .env` prints nothing (the real `.env` is not tracked).
+- [ ] Clone the repository into a new folder and run `docker compose up --build`. It must start with no `.env` and no other step. Both containers should become healthy (`docker compose ps`).
+- [ ] `docker compose logs web` is empty after a few page loads (no warnings, no log lines).
+- [ ] `npm test` passes (164 tests).
+- [ ] Open http://localhost:8088 and http://localhost:8025 (the mail catcher) side by side, with the browser console open.
+- [ ] Have a second browser profile or a private window ready, to play a second user.
+- [ ] Open Firefox once yourself and click through the flow below. It has not been tested by the author.
+
+### Mandatory part, with how to show each point
+| Subject requirement | Show it |
+|---------------------|---------|
+| Decent layout: header, main, footer; mobile layout | Any page. Narrow the window to about 375 px: the layout reflows, nothing scrolls sideways |
+| Sign up with email, username, password of some complexity | `/register`. Try `abc` (refused with the rules listed), then a good one such as `Correct-Horse9` |
+| Account confirmed through a unique emailed link | The mail appears in Mailpit. Try signing in before clicking it (refused), then click it, then sign in. Click it again: the link works once |
+| Sign in by username and password; password reset by email | `/login`, then "Forgot your password?". The reset link works once and expires after an hour. Unknown emails get the same answer as known ones |
+| Sign out in one click on any page | The "Log out" button is in the header of every page, including error pages |
+| Change username, email, password | `/profile`. Email changes need your password and take effect only once the new address is confirmed. A password change signs out other devices |
+| Public gallery, all images, ordered by date | `/`: newest first, 6 per page. `?page=` is validated; `/?page=abc` is a 404 |
+| Only signed-in users can like and comment | Signed out: "Sign in to like" and no comment form. Posting to the endpoints by hand is refused too |
+| Author emailed on a new comment, on by default, can be turned off | Comment as user B on user A's photo, read the mail in Mailpit. Turn the checkbox off on A's profile, comment again: no mail |
+| Pagination with at least 5 per page | 6 per page, with page links (and infinite scroll as a bonus) |
+| Editing page only for signed-in users, polite refusal | Visit `/studio` signed out: redirected to the sign-in page with "Please sign in first." |
+| Webcam preview, overlay list, capture button; side list of earlier pictures | `/studio`: camera on the left, "Back Numbers" thumbnails on the right |
+| Capture button inactive until an overlay is chosen | The button is greyed and dashed until you tick an overlay. The server also rejects a missing overlay |
+| Final image composed on the server | Browser dev tools, Network tab: the request sends the raw camera frame and the overlay name. Show `composePhoto` in `src/core/image.js` |
+| Overlays have an alpha channel | `assets/overlays/*.png`: 640x480 PNGs with transparency (`npm test` checks this) |
+| Upload instead of webcam | The "No webcam? Upload a PNG" form on the studio page |
+| Delete only your own pictures | Delete one of yours: gone, after a confirm. Try the delete address of another user's photo: a 404 |
+| One command container deploy | `docker compose up --build` |
+| No libraries or frameworks | `package.json` has no dependencies. Every import is a Node core module (see the table in "Defense notes") |
+| No console or server messages | Console open throughout; `docker compose logs web` empty |
+
+### Security questions the evaluator is likely to try
+| Attack | What happens | Where |
+|--------|--------------|-------|
+| Passwords in plain text | Salted scrypt hashes only | `src/core/password.js` |
+| `' OR 1=1 --` in forms and URLs | Treated as text: every value is a bound parameter | `src/core/db.js`, `test/security.test.js` |
+| `<script>` in a comment, headline or username | Shown as text. Usernames cannot contain markup at all | `src/core/view.js`, `src/core/validate.js` |
+| Forged form from another site | 403: every POST needs the session's CSRF token and a matching `Origin` | `src/app.js`, `src/core/csrf.js` |
+| Uploading a `.php` file, a renamed file, or a huge or corrupt PNG | Refused. Our own decoder checks every byte, and the picture is re-encoded, so nothing uploaded is stored | `src/core/png.js`, `test/photos.test.js` |
+| Reading files by URL (`/.env`, `/src/app.js`, `../`) | 404. Only `public/` is served, and uploads only if they are in the database | `src/core/static.js`, `test/security.test.js` |
+| Deleting or editing someone else's photo | 404, same as a missing one | `src/models/images.js` |
+| Guessing passwords | 5 misses per address and username in 15 minutes, then 429 | `src/core/throttle.js` |
+| Stealing a session id | HttpOnly, SameSite=Lax cookie; only a hash is stored; a new id on every login | `src/core/session.js` |
+| Leaking secrets | `.env` is git-ignored and kept out of the image. The session secret is generated into the data volume if not provided | `.gitignore`, `.dockerignore`, `src/core/env.js` |
+
+### Questions to be ready for
+- **Why Node when PHP is the reference?** Any language is allowed as long as each function has a PHP standard-library equivalent. The mapping table is in "Defense notes". The one stretch is scrypt, whose nearest PHP counterpart is `password_hash`.
+- **Why your own PNG decoder?** There is no image library in Node's core, and no third-party libraries are allowed. PHP's GD would do this in a few lines. Ours is tested against files built independently (`test/png.test.js`).
+- **Why do wrong passwords return a normal page (HTTP 200) instead of 401?** Browsers print every 4xx page in the console as an error, and the subject forbids console errors. Real faults still use real status codes.
+- **Why are likes and comments plain forms when AJAX exists?** The site works without JavaScript. AJAX is layered on top.
+- **What is not covered?** Firefox was not tested by the author. The rate limits live in memory and reset on restart. Chrome 46 and Firefox 41 are not realistic targets for `fetch`, `canvas.toBlob` and CSS grid, so the code targets current browsers.
+- **Which bonuses count?** Live overlay preview, AJAX, infinite scroll, social sharing, move and resize the overlay, printing processes (sepia, wire photo, halftone), headlines, public profile pages and "most applauded this week". Each one works end to end and has tests. All are listed under "Bonus" below.
+
+### Handy commands
+```sh
+docker compose up --build          # start everything
+docker compose logs -f web         # server log (should stay empty)
+docker compose down -v             # stop and wipe data (fresh start)
+npm test                           # the whole test suite
+```
 
 ## Bonus
 
