@@ -4,7 +4,6 @@
   {"id": "baseball-cap", "name": "Baseball cap", "file": "baseball-cap.png", "place": {"cx": 0.5, "cy": 0.57, "scale": 1}},
   {"id": "camera", "name": "Digital camera", "file": "camera.png"},
   {"id": "piano", "name": "Piano keys", "file": "piano.png"},
-  {"id": "paper", "name": "Torn paper", "file": "paper.png"},
   {"id": "duck-hat", "name": "Duck hat", "file": "duck-hat.png", "place": {"cx": 0.5, "cy": 0.57, "scale": 1}},
   {"id": "frog-eyes", "name": "Frog eyes", "file": "frog-eyes.png", "place": {"cx": 0.5, "cy": 0.57, "scale": 1}},
   {"id": "blush", "name": "Blush", "file": "blush.png", "place": {"cx": 0.5, "cy": 0.53, "scale": 1}},
@@ -12,7 +11,6 @@
   {"id": "cat-sticker", "name": "Halftone cat", "file": "cat-sticker.png"},
   {"id": "face-hands", "name": "Hands on face", "file": "face-hands.png"},
   {"id": "phone", "name": "Telephone", "file": "phone.png"},
-  {"id": "glitch", "name": "Glitch", "file": "glitch.png"},
   {"id": "memory-dream", "name": "Memory or a dream", "file": "memory-dream.png"},
   {"id": "vinyl", "name": "Vinyl record", "file": "vinyl.png"},
   {"id": "money", "name": "Money rain", "file": "money.png"},
@@ -20,6 +18,5 @@
   {"id": "wanted", "name": "Wanted poster", "file": "wanted.png"},
   {"id": "seen-him", "name": "Have you seen him", "file": "seen-him.png"},
   {"id": "newspaper", "name": "Newsprint corner", "file": "newspaper.png"},
-  {"id": "receipt", "name": "Receipt", "file": "receipt.png"},
   {"id": "height-chart", "name": "Height chart", "file": "height-chart.png"}
 ]
