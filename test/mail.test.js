@@ -42,11 +42,11 @@ const decodeBody = (data) => Buffer.from(data.split('\r\n\r\n')[1].replace(/\r\n
 
 test('sends a well-formed message: envelope, headers, utf-8 body', async () => {
   const { server, log, port } = await fakeSmtp();
-  const mailer = createMailer({ host: '127.0.0.1', port, from: 'Camagru Gazette <no-reply@camagru.local>' });
+  const mailer = createMailer({ host: '127.0.0.1', port, from: 'Camagru Pictorial Advertiser <no-reply@camagru.local>' });
   await mailer.send({ to: 'mira@example.com', subject: 'Confirm your account', text: 'Hello Zoë,\nclick: http://x/y\n.\nbye' });
   assert.ok(log.commands.includes('MAIL FROM:<no-reply@camagru.local>'));
   assert.ok(log.commands.includes('RCPT TO:<mira@example.com>'));
-  assert.match(log.data, /^From: Camagru Gazette <no-reply@camagru.local>/m);
+  assert.match(log.data, /^From: Camagru Pictorial Advertiser <no-reply@camagru.local>/m);
   assert.match(log.data, /^Subject: Confirm your account$/m);
   assert.match(log.data, /Content-Type: text\/plain; charset=utf-8/);
   assert.equal(decodeBody(log.data), 'Hello Zoë,\nclick: http://x/y\n.\nbye');

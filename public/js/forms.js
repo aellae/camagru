@@ -46,6 +46,47 @@
     update();
   }
 
+  // Live checks on the subscription form: same rules as the server, shown under the field.
+  var CHECKS = {
+    username: function (v) { return /^[A-Za-z0-9_]{3,30}$/.test(v) ? null : 'Use 3 to 30 letters, numbers or underscores.'; },
+    email: function (v) { return v.length <= 254 && /^[^\s@<>]{1,64}@[^\s@<>]+\.[^\s@<>]{2,}$/.test(v) ? null : 'Enter a valid email address.'; }
+  };
+
+  function watchLive(input) {
+    var check = CHECKS[input.dataset.live];
+    var wrap = input.closest('.field');
+    if (!check || !wrap) return;
+    var hint = wrap.querySelector('.field__hint');
+    var touched = false;
+    function show() {
+      var message = input.value ? check(input.value.trim()) : null;
+      var error = wrap.querySelector('.field__error');
+      if (!message) {
+        if (error) error.remove();
+        wrap.classList.remove('field--error');
+        input.removeAttribute('aria-invalid');
+        if (hint) hint.hidden = false;
+        return;
+      }
+      if (!error) {
+        error = document.createElement('p');
+        error.className = 'field__error';
+        error.id = input.id + '-error';
+        wrap.appendChild(error);
+      }
+      error.textContent = message;
+      wrap.classList.add('field--error');
+      input.setAttribute('aria-invalid', 'true');
+      input.setAttribute('aria-describedby', error.id);
+      if (hint) hint.hidden = true;
+    }
+    input.addEventListener('blur', function () { touched = true; show(); });
+    input.addEventListener('input', function () { if (touched) show(); });
+  }
+
+  var live = document.querySelectorAll('input[data-live]');
+  for (var k = 0; k < live.length; k++) watchLive(live[k]);
+
   var inputs = document.querySelectorAll('input[type="password"]');
   for (var i = 0; i < inputs.length; i++) addToggle(inputs[i]);
   var lists = document.querySelectorAll('ul.rules');

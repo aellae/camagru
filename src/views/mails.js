@@ -1,7 +1,7 @@
 // Plain-text emails. Every link is built from the configured BASE_URL.
 export const confirmAccountMail = ({ username, url }) => ({
   subject: 'Confirm your Camagru account',
-  text: `Welcome to the Camagru Gazette, ${username}.\n\nOpen this link within 24 hours to activate your account:\n${url}\n\nIf you did not subscribe, you can ignore this email.\n`,
+  text: `Welcome to The Camagru Pictorial Advertiser, ${username}.\n\nOpen this link within 24 hours to activate your account:\n${url}\n\nIf you did not subscribe, you can ignore this email.\n`,
 });
 
 export const alreadyRegisteredMail = ({ url }) => ({

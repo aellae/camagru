@@ -19,10 +19,13 @@ const likeControl = (ctx, p, back) => ctx.user
 const shortDay = (iso) => new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' });
 
 const byline = (p) => html`By <a href="/u/${p.username}"><strong>${p.username}</strong></a>`;
+// Photographs without a headline get a quiet fallback so every plate keeps its caption.
+const titleOf = (p) => p.headline || `Untitled, ${new Date(p.created_at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' })}`;
+
 const altOf = (p) => p.headline ? `${p.headline}, photograph by ${p.username}` : `Photograph by ${p.username}, ${when(p.created_at)}`;
 
 const card = (ctx, p, back, idPrefix = 'photo') => html`<article class="plate" id="${idPrefix}-${p.id}">
-${p.headline ? html`<h2 class="plate__title"><a href="/gallery/${p.id}">${p.headline}</a></h2>` : ''}
+<h2 class="plate__title"><a href="/gallery/${p.id}">${titleOf(p)}</a></h2>
 <a href="/gallery/${p.id}"><img src="/photos/${p.filename}" width="320" height="240" loading="lazy" alt="${altOf(p)}"></a>
 <p class="plate__cap">Photo: <a href="/u/${p.username}">${p.username}</a> &middot; <time datetime="${p.created_at}">${shortDay(p.created_at)}</time> &middot; No. ${p.id}</p>
 <div class="plate__bar">
@@ -114,7 +117,7 @@ ${stats.photos ? grid(ctx, { photos, number, pages, base: `/u/${who.username}` }
 <p><a href="/">&larr; Back to the gallery</a></p>`,
 });
 
-const SHARE_TEXT = (p) => (p.headline ? `${p.headline}: a photograph by ${p.username} in The Camagru Gazette` : `A photograph by ${p.username} in The Camagru Gazette`);
+const SHARE_TEXT = (p) => (p.headline ? `${p.headline}: a photograph by ${p.username} in The Camagru Pictorial Advertiser` : `A photograph by ${p.username} in The Camagru Pictorial Advertiser`);
 
 // Plain links to each network's own share page: no third-party scripts are loaded.
 const shareLinks = (ctx, p) => {
@@ -140,7 +143,7 @@ const headlineForm = (ctx, p) => html`<form class="form headline-form" action="/
 
 // Open Graph and Twitter card tags, so a shared link shows the photograph itself.
 const socialTags = (ctx, p) => html`<meta property="og:type" content="website">
-<meta property="og:site_name" content="The Camagru Gazette">
+<meta property="og:site_name" content="The Camagru Pictorial Advertiser">
 <meta property="og:title" content="${SHARE_TEXT(p)}">
 <meta property="og:url" content="${ctx.cfg.baseUrl}/gallery/${p.id}">
 <meta property="og:image" content="${ctx.cfg.baseUrl}/photos/${p.filename}">
@@ -155,7 +158,7 @@ export const photoPage = (ctx, { photo: p, comments }) => layout({
   ctx, active: 'gallery', scripts: ['/js/ajax.js', '/js/gallery.js'], title: p.headline || `Photograph by ${p.username}`,
   body: html`<p><a href="/">&larr; Back to the gallery</a></p>
 <p class="kicker">Photograph No. ${p.id} &middot; Feature</p>
-${p.headline ? html`<h1 class="headline headline--photo">${p.headline}</h1>` : ''}
+<h1 class="headline headline--photo">${titleOf(p)}</h1>
 <p class="byline">Photographed by ${p.username} &middot; Printed ${when(p.created_at)}</p>
 <article class="print">
 <div class="print__img"><img src="/photos/${p.filename}" width="640" height="480" alt="${altOf(p)}"></div>

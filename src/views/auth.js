@@ -11,15 +11,15 @@ const why = html`<aside class="entrance__ad" aria-label="Why subscribe"><div cla
 export const registerPage = (ctx, { values = {}, errors = {} } = {}) => layout({
   ctx, active: 'register', title: 'Subscribe',
   body: html`<p class="kicker">Classified &middot; Subscriptions</p>
-<h1 class="headline">Subscribe to the Gazette</h1>
+<h1 class="headline">Subscribe to the Advertiser</h1>
 <p class="byline">By our Circulation Desk &middot; Filed this morning</p>
 <p class="deck">One account, one email address, one very fine username. We send a confirmation link before the account opens.</p>
 <div class="entrance">
 <form class="form form--join" action="/register" method="post" novalidate>
 <h2>Subscription form</h2>
 ${csrfField(ctx)}${formError(errors.form)}
-${field({ label: 'Username', name: 'username', value: values.username, error: errors.username, autocomplete: 'username', maxlength: 30, hint: '3 to 30 letters, numbers or underscores.' })}
-${field({ label: 'Email address', name: 'email', type: 'email', value: values.email, error: errors.email, autocomplete: 'email' })}
+${field({ label: 'Username', name: 'username', value: values.username, error: errors.username, autocomplete: 'username', maxlength: 30, live: 'username', hint: '3 to 30 letters, numbers or underscores.' })}
+${field({ label: 'Email address', name: 'email', type: 'email', value: values.email, error: errors.email, autocomplete: 'email', live: 'email' })}
 ${field({ label: 'Password', name: 'password', type: 'password', error: errors.password, autocomplete: 'new-password', maxlength: 128 })}
 ${rules}
 <button class="btn btn--primary" type="submit">Create account</button>
@@ -34,7 +34,8 @@ export const checkInboxPage = (ctx) => layout({
   body: html`<p class="kicker">Special Delivery</p>
 <h1 class="headline">Check Your Inbox</h1>
 <p class="deck">If that address can open an account, a message is on its way. Open the link inside within 24 hours to activate it.</p>
-<p><a href="/login">Back to sign in</a></p>
+<div class="memo next"><h2 class="memo__title">What happens next</h2><ol><li>Open the message from the Advertiser.</li><li>Press the confirmation link inside it, within 24 hours.</li><li>Come back and sign in.</li></ol></div>
+<p><a class="btn" href="/login">Back to sign in</a></p>
 <p class="fine-print">Nothing in the post? Look in the spam folder, where the best letters sometimes end up.</p>`,
 });
 
@@ -87,7 +88,9 @@ export const forgotSentPage = (ctx) => layout({
   body: html`<p class="kicker">Special Delivery</p>
 <h1 class="headline">Check Your Inbox</h1>
 <p class="deck">If that address belongs to an account, a message is on its way. The link works once and expires in one hour.</p>
-<p><a href="/login">Back to sign in</a></p>`,
+<div class="memo next"><h2 class="memo__title">What happens next</h2><ol><li>Open the message from the Advertiser.</li><li>Press the link inside it. It works once and expires in one hour.</li><li>Choose a new password and sign in.</li></ol></div>
+<p><a class="btn" href="/login">Back to sign in</a></p>
+<p class="fine-print">Nothing in the post? Look in the spam folder.</p>`,
 });
 
 export const resetPage = (ctx, { token, error = null } = {}) => layout({

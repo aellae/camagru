@@ -11,7 +11,7 @@ test('the shutter stays disabled until an overlay is picked, and the overlay sta
   await expect(page.locator('#capture-hint')).toHaveText('Choose an overlay to begin.');
   await expect(capture).toBeDisabled();
 
-  await pick(page, 'Top hat');
+  await pick(page, 'Spectacles');
   await expect(page.locator('#overlay-preview')).toBeVisible();
   await expect(page.locator('#placer')).toBeVisible();
   await expect(capture).toBeEnabled(); // the fake camera is running
@@ -26,7 +26,7 @@ test('the shutter stays disabled until an overlay is picked, and the overlay sta
 test('taking a photo shows the result card, and the photo is in the gallery', async ({ page }) => {
   await page.goto('/studio');
   const before = await page.locator('#shots .shot').count();
-  await pick(page, 'Moustache');
+  await pick(page, 'Sunglasses');
   await expect(page.locator('#capture')).toBeEnabled();
   await page.locator('#capture').click();
 
@@ -74,7 +74,7 @@ test('delete takes two presses, and Cancel backs out', async ({ page }) => {
 test('upload shows the picture in the viewfinder, with the overlay on it, then files it', async ({ page }) => {
   await page.goto('/studio');
   await expect(page.locator('#upload-send')).toBeDisabled();
-  await pick(page, 'Cat ears');
+  await pick(page, 'Duck hat');
   await page.locator('#image').setInputFiles(PNG);
 
   await expect(page.locator('#upload-preview')).toBeVisible();
@@ -125,4 +125,20 @@ test('a non-PNG file is refused when chosen, with a visible notice, and Upload s
   await expect(page.locator('#upload-send')).toBeDisabled();
   await expect(page.locator('#upload-preview')).toBeHidden();
   await expect(page.locator('#upload-name')).toHaveText('No file chosen');
+});
+
+test('comments: posting, then deleting inline clears the old message', async ({ page }) => {
+  await page.goto('/studio');
+  await pick(page, 'Border');
+  await page.locator('#capture').click();
+  await page.getByRole('link', { name: 'View in the gallery' }).click();
+  page.on('dialog', (dialog) => { throw new Error(`unexpected dialog: ${dialog.message()}`); });
+  await page.locator('#body').fill('First!');
+  await page.getByRole('button', { name: /publish|send|post|submit/i }).first().click();
+  await expect(page.locator('#comment-msg')).toHaveText('Your comment has been published.');
+  const letter = page.locator('.letter', { hasText: 'First!' });
+  await letter.getByRole('button', { name: 'Delete' }).click();
+  await letter.getByRole('button', { name: 'Really delete?' }).click();
+  await expect(letter).toHaveCount(0);
+  await expect(page.locator('#comment-msg')).toBeHidden();
 });

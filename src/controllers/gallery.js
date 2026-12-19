@@ -24,10 +24,11 @@ const backTo = (ctx, id) => {
 
 // One paginated listing, shared by the front page and member pages. `page` must be a plain positive
 // integer in range; a page that no longer exists (photos were deleted since the link was made)
-// goes to the last one.
+// goes to the last one, and a malformed one goes to the first.
 function listing(ctx, { base, authorId = null, render }) {
   const raw = ctx.url.searchParams.get('page');
-  if (raw !== null && !/^[1-9]\d{0,5}$/.test(raw)) throw notFound();
+  // Anything that is not a plain page number (abc, 0, -1, 1.5) goes back to the first page.
+  if (raw !== null && !/^[1-9]\d{0,5}$/.test(raw)) return redirect(ctx.res, base);
   const number = raw === null ? 1 : Number(raw);
   const total = gallery.countAll(ctx.db, authorId);
   const pages = Math.max(1, Math.ceil(total / gallery.PER_PAGE));

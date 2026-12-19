@@ -24,6 +24,7 @@
   }
 
   function say(el, text) {
+    if (!el) return;
     el.textContent = text;
     el.hidden = !text;
   }
@@ -41,13 +42,18 @@
         .then(function () { button.disabled = false; });
     } else if (form.hasAttribute('data-delete-comment')) {
       event.preventDefault();
-      if (!window.confirm('Delete this comment?')) return;
+      // First press turns Delete into "Really delete?" with a Cancel beside it; it relaxes after 5 seconds.
+      if (!form.classList.contains('armed')) {
+        armDelete(form);
+        return;
+      }
       var item = form.closest('.letter');
       window.ajaxForm(form)
         .then(function (result) {
           item.remove();
           document.getElementById('comment-count').textContent = String(result.count);
           document.getElementById('no-letters').hidden = result.count > 0;
+          say(document.getElementById('comment-msg'), ''); // an old "published" message must not outlive the comment
         })
         .catch(function () { form.submit(); });
     } else if (form.id === 'comment-form') {
@@ -74,6 +80,25 @@
     var msg = document.getElementById('comment-msg');
     if (msg && event.target.id === 'body') say(msg, '');
   });
+
+  function armDelete(form) {
+    var button = form.querySelector('button[type=submit]');
+    var cancel = document.createElement('button');
+    cancel.type = 'button';
+    cancel.textContent = 'Cancel';
+    var timeout;
+    function disarm() {
+      clearTimeout(timeout);
+      form.classList.remove('armed');
+      button.textContent = 'Delete';
+      if (cancel.parentNode) cancel.parentNode.removeChild(cancel);
+    }
+    form.classList.add('armed');
+    button.textContent = 'Really delete?';
+    cancel.addEventListener('click', disarm);
+    form.appendChild(cancel);
+    timeout = setTimeout(disarm, 5000);
+  }
 
   // Builds the new comment with textContent only, so nothing typed can become markup.
   function addLetter(c) {

@@ -23,7 +23,7 @@ async function member(app, username = 'mira_k') {
   return b;
 }
 const tokenOf = async (b) => csrfFrom((await b.request('/studio')).text);
-const upload = async (b, { overlay = 'top-hat', png, name = 'a.png', json = false, token } = {}) => {
+const upload = async (b, { overlay = 'spectacles', png, name = 'a.png', json = false, token } = {}) => {
   const t = token ?? await tokenOf(b);
   const body = new FormData();
   if (overlay !== null) body.append('overlay', overlay);
@@ -50,7 +50,7 @@ test('studio page: overlays, disabled capture button, upload fallback, script, t
   const app = await startAccountApp();
   const b = await member(app);
   const page = (await b.request('/studio')).text;
-  assert.equal((page.match(/name="overlay"/g) || []).length, 5); // no "No overlay" choice
+  assert.equal((page.match(/name="overlay"/g) || []).length, 23); // no "No overlay" choice
   assert.doesNotMatch(page, /name="overlay"[^>]*checked/); // nothing preselected, so capture starts disabled
   assert.match(page, /<button type="button" id="capture" class="btn btn--primary" disabled title="Choose an overlay first">/);
   assert.match(page, /<input class="filebtn__input" type="file" id="image" name="image" accept="image\/png">/);
@@ -188,10 +188,10 @@ test('photos are only served if they are in the database; names cannot escape th
 test('overlay images are public for the preview, but only the catalogued ones', async () => {
   const app = await startAccountApp();
   const anon = app.browser();
-  const ok = await anon.request('/overlays/top-hat.png');
+  const ok = await anon.request('/overlays/spectacles.png');
   assert.equal(ok.status, 200);
   assert.equal(ok.headers.get('content-type'), 'image/png');
-  for (const path of ['/overlays/nope.png', '/overlays/manifest.json', '/overlays/..%2f..%2f.env', '/overlays/top-hat.svg', '/overlays/.png']) {
+  for (const path of ['/overlays/nope.png', '/overlays/manifest.json', '/overlays/..%2f..%2f.env', '/overlays/spectacles.svg', '/overlays/.png']) {
     assert.equal((await anon.request(path)).status, 404, path);
   }
   await app.stop();
@@ -264,7 +264,7 @@ test('overlay placement: default unchanged, custom placement changes the result,
   const post = async (fields) => {
     const t = await tokenOf(b);
     const body = new FormData();
-    body.append('overlay', 'top-hat');
+    body.append('overlay', 'spectacles');
     body.append('image', new Blob([png]), 'a.png');
     for (const [k, v] of Object.entries(fields)) body.append(k, v);
     return b.request('/photos', { method: 'POST', headers: { 'x-csrf-token': t, accept: 'application/json' }, body });

@@ -29,7 +29,7 @@ const solid = encodePng({ width: 32, height: 24, data: Buffer.alloc(32 * 24 * 4,
 const upload = async (b, fields) => {
   const t = csrfFrom((await b.request('/studio')).text);
   const body = new FormData();
-  body.append('overlay', 'top-hat');
+  body.append('overlay', 'spectacles');
   body.append('image', new Blob([solid]), 'a.png');
   for (const [k, v] of Object.entries(fields)) body.append(k, v);
   return b.request('/photos', { method: 'POST', headers: { 'x-csrf-token': t, accept: 'application/json' }, body });
@@ -137,7 +137,7 @@ test('public profile page: member photos only, newest first, stats, paginated, n
   assert.equal((two.text.match(/<article class="plate"/g) || []).length, 2);
   assert.match(two.text, /href="\/u\/mira_k" rel="prev"/);
   assert.equal((await anon.request('/u/mira_k?page=9')).headers.get('location'), '/u/mira_k?page=2');
-  assert.equal((await anon.request('/u/mira_k?page=x')).status, 404);
+  assert.equal((await anon.request('/u/mira_k?page=x')).headers.get('location'), '/u/mira_k');
 
   const json = JSON.parse((await anon.request('/u/mira_k?page=2', { headers: { accept: 'application/json' } })).text);
   assert.equal(json.next, null);

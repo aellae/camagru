@@ -108,7 +108,7 @@ test('429 answers JSON when the caller asked for JSON', async () => {
   let res;
   for (let i = 0; i < 61; i++) {
     const body = new FormData();
-    body.append('overlay', 'top-hat');
+    body.append('overlay', 'spectacles');
     res = await b.request('/photos', { method: 'POST', headers: { 'x-csrf-token': token, accept: 'application/json' }, body });
   }
   assert.equal(res.status, 429);
@@ -158,7 +158,7 @@ test('SQL injection strings are inert: login, register, page, ids, comments', as
     assert.equal((await login(anon, s, s)).status, 200, s);
     const reg = await anon.submit('/register', '/register', { username: s, email: s, password: s });
     assert.equal(reg.status, 200, s);
-    assert.equal((await anon.request(`/?page=${encodeURIComponent(s)}`)).status, 404, s);
+    assert.equal((await anon.request(`/?page=${encodeURIComponent(s)}`)).status, 303, s);
     assert.equal((await anon.request(`/gallery/${encodeURIComponent(s)}`)).status, 404, s);
   }
   const uid = app.db.get('SELECT id FROM users').id;

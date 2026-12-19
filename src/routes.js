@@ -1,4 +1,5 @@
 import { health } from './controllers/home.js';
+import { redirect } from './core/http.js';
 import * as gallery from './controllers/gallery.js';
 import * as auth from './controllers/auth.js';
 import * as account from './controllers/account.js';
@@ -24,6 +25,7 @@ export function registerRoutes(router) {
   router.get('/forgot', auth.forgotForm).post('/forgot', auth.forgotSubmit);
   router.get('/reset/:token', auth.resetForm).post('/reset/:token', auth.resetSubmit);
 
+  router.get('/account', (ctx) => redirect(ctx.res, '/profile'));
   router.get('/profile', account.profile);
   router.post('/profile/username', account.changeUsername);
   router.post('/profile/email', account.changeEmail);

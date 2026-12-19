@@ -39,7 +39,9 @@ test('gallery: public, newest first, paginated, bad page numbers are 404', async
   const p2 = await anon.request('/?page=2');
   assert.equal((p2.text.match(/<article class="plate"/g) || []).length, 2);
   for (const bad of ['0', '-1', 'abc', '1.5', '', '1e3', '99999999']) {
-    assert.equal((await anon.request(`/?page=${encodeURIComponent(bad)}`)).status, 404, `page=${bad}`);
+    const res = await anon.request(`/?page=${encodeURIComponent(bad)}`);
+    assert.equal(res.status, 303, `page=${bad}`);
+    assert.equal(res.headers.get('location'), '/', `page=${bad}`);
   }
   const past = await anon.request('/?page=3');
   assert.equal(past.status, 303);
@@ -239,7 +241,7 @@ test('infinite scroll: JSON page of escaped cards plus the next page number; lin
   assert.match(page, /id="plates" data-base="\/" data-next="2"/);
   assert.match(page, /id="pager"/, 'numbered links still rendered');
   assert.match(page, /rel="next"/);
-  assert.equal((await ask(0)).status, 404);
+  assert.equal((await ask(0)).status, 303); // a bad page number goes back to the first page
   await app.stop();
 });
 
@@ -251,7 +253,7 @@ test('sharing: Open Graph tags with absolute URLs, plain share links, no third-p
   const file = `${'0'.repeat(32)}.png`;
   assert.match(text, new RegExp(`<meta property="og:image" content="http://localhost/photos/${file}">`));
   assert.match(text, new RegExp(`<meta property="og:url" content="http://localhost/gallery/${id}">`));
-  assert.match(text, /<meta property="og:title" content="A photograph by mira_k in The Camagru Gazette">/);
+  assert.match(text, /<meta property="og:title" content="A photograph by mira_k in The Camagru Pictorial Advertiser">/);
   assert.match(text, /<meta name="twitter:card" content="summary_large_image">/);
   for (const host of ['twitter.com/intent/tweet', 'facebook.com/sharer', 'wa.me/']) assert.ok(text.includes(host), host);
   assert.match(text, /href="mailto:\?subject=/);

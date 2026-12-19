@@ -74,7 +74,7 @@ test('composePhoto: end to end from PNG bytes to PNG bytes, always 640x480 RGB',
 });
 
 test('uploaded transparency is flattened onto white, not black', () => {
-  const overlay = loadOverlays(join(import.meta.dirname, '..', 'assets', 'overlays')).get('top-hat');
+  const overlay = loadOverlays(join(import.meta.dirname, '..', 'assets', 'overlays')).get('spectacles');
   const out = decodePng(composePhoto(encodePng(solid(64, 48, [0, 0, 0, 0])), overlay.image));
   assert.deepEqual(px(out, 600, 400), [255, 255, 255, 255]);
 });
@@ -93,7 +93,7 @@ test('overlay assets: manifest matches files, each is 640x480 with real transpar
     assert.ok(clear > image.data.length / 4 / 2, `${id} should be mostly transparent`);
     assert.ok(opaque > 500, `${id} should have visible pixels`);
   }
-  assert.ok(readFileSync(join(dir, 'top-hat.png')).subarray(1, 4).toString() === 'PNG');
+  assert.ok(readFileSync(join(dir, 'spectacles.png')).subarray(1, 4).toString() === 'PNG');
 });
 
 // ---------- multipart ----------
@@ -103,11 +103,11 @@ test('multipart: fields and files, binary-safe, boundary variants', () => {
   const b = 'XyZ123';
   const binary = Buffer.from([0, 1, 2, 13, 10, 45, 45, 88, 121, 255, 254]); // contains CRLF and "--Xy"
   const body = Buffer.concat([
-    Buffer.from(part(b, 'overlay', 'top-hat') + part(b, '_csrf', 'tok') + `--${b}\r\nContent-Disposition: form-data; name="image"; filename="a.png"\r\nContent-Type: image/png\r\n\r\n`),
+    Buffer.from(part(b, 'overlay', 'spectacles') + part(b, '_csrf', 'tok') + `--${b}\r\nContent-Disposition: form-data; name="image"; filename="a.png"\r\nContent-Type: image/png\r\n\r\n`),
     binary, Buffer.from(`\r\n--${b}--\r\n`),
   ]);
   const { fields, files } = parseMultipart(body, b);
-  assert.deepEqual(fields, { overlay: 'top-hat', _csrf: 'tok' });
+  assert.deepEqual(fields, { overlay: 'spectacles', _csrf: 'tok' });
   assert.ok(files.image.data.equals(binary));
   assert.equal(files.image.filename, 'a.png');
   assert.equal(files.image.type, 'image/png');

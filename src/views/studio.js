@@ -37,7 +37,7 @@ ${overlays.map((o) => html`<label class="overlay"><input type="radio" name="over
 <div class="field field--headline">
 <label for="headline">Headline (optional)</label>
 <input id="headline" name="headline" type="text" maxlength="80" autocomplete="off" placeholder="Cat Launched Into Orbit, Crowds Cheer">
-<p class="field__hint">A newspaper-style headline for your photograph, up to 80 characters.</p>
+<p class="field__hint">A newspaper-style headline, up to 80 characters. Leave it empty and the gallery prints &ldquo;Untitled&rdquo; with the date.</p>
 </div>
 <fieldset class="process">
 <legend class="vh">Printing process</legend>
@@ -83,7 +83,7 @@ ${[['none', 'Plain'], ['sepia', 'Sepia'], ['mono', 'Wire photo'], ['halftone', '
 </div>
 </section>
 <section class="upload" id="upload-card" aria-labelledby="upload-title">
-<div class="upload__text"><strong id="upload-title">Or upload a picture</strong><span>Choose an overlay first, then pick a PNG: it appears in the viewfinder with the overlay on it.</span></div>
+<div class="upload__text"><strong id="upload-title">Or upload a picture</strong><span>Choose an overlay first, then pick a PNG: it appears in the viewfinder with the overlay on it. Drag the overlay onto the head or face before you press Upload.</span></div>
 <div class="upload__row"><label class="btn filebtn" for="image">Choose PNG file</label><input class="filebtn__input" type="file" id="image" name="image" accept="image/png"><span class="upload__name" id="upload-name">No file chosen</span><button type="submit" class="btn" id="upload-send">Upload</button><button type="button" class="btn" id="upload-clear" hidden>Use the camera instead</button></div>
 <p class="upload__error" id="upload-error" role="alert" hidden></p>
 <p class="field__hint">PNG only, up to 8 MB. It is cropped to 4:3 and the overlay is added on the server.</p>
