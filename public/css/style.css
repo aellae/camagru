@@ -700,3 +700,68 @@ body { background: #5e5039; background-image: none; }
 .applauded .plate > a { flex: none; }
 .rail { justify-content: space-between; }
 .memo--grow { flex: 0 0 auto; }
+
+/* ---- Pass 7: calmer colour, packed rails and ads ---- */
+.plate img, .print img, .shot img, .result img { filter: url(#newsprint) sepia(.45) saturate(.7) contrast(1.2) brightness(.97); background: none; mix-blend-mode: multiply; }
+.plate > a { background: transparent; }
+.plate > a:hover img, .plate > a:focus-visible img { filter: none; mix-blend-mode: normal; }
+.page__grid { align-items: start; }
+.rail { justify-content: flex-start; gap: 18px; }
+.filler { align-self: start; }
+.filler--banner, .filler--rule, .filler--cont { align-self: stretch; }
+.filler--inv h3.filler--cond { font-size: 44px; line-height: .95; margin: 0 0 6px; }
+.filler--inv p + p { margin-top: 4px; }
+.plate__title, .headline, .headline--photo, .memo, .filler, .rail { overflow-wrap: anywhere; hyphens: auto; }
+
+/* Pass 8: stretch contrast before the tone map so pale pictures keep their landscape; lifted shadows for dark ones */
+.plate img, .print img, .shot img, .result img { filter: contrast(1.5) brightness(.96) url(#newsprint) sepia(.3) saturate(.8); }
+.plate > a:hover img, .plate > a:focus-visible img { filter: none; }
+.plate > a::after, .print::after { opacity: .16; }
+
+/* ---- Pass 9: tones, closed cells, a finished last row ---- */
+.plate img, .print img, .shot img, .result img { filter: contrast(1.6) brightness(.9) url(#newsprint); }
+.plate > a:hover img, .plate > a:focus-visible img { filter: none; }
+
+/* Ads are as tall as their copy */
+.filler { align-self: start; justify-content: flex-start; }
+.filler--banner, .filler--rule, .filler--cont { align-self: stretch; }
+
+/* The plate before the closing banner runs the full width: picture left, caption right */
+@media (min-width: 901px) {
+  .plates > .plate:has(+ .filler--banner) { grid-column: 1 / -1; display: grid; grid-template-columns: 2fr 1fr; grid-template-rows: auto auto 1fr; column-gap: 1.4rem; }
+  .plates > .plate:has(+ .filler--banner) > a { grid-column: 1; grid-row: 1 / 4; }
+  .plates > .plate:has(+ .filler--banner) > .plate__title { grid-column: 2; grid-row: 1; font-size: 34px; line-height: 1; align-self: end; }
+  .plates > .plate:has(+ .filler--banner) > .plate__cap { grid-column: 2; grid-row: 2; }
+  .plates > .plate:has(+ .filler--banner) > .plate__bar { grid-column: 2; grid-row: 3; align-self: start; }
+  .plates > .plate:has(+ .filler--banner) img { aspect-ratio: 16 / 9; }
+}
+
+/* Pass 10: per-image auto-levels (js/levels.js sets --lc / --lb from each photo's own range) */
+.plate img, .print img, .shot img, .result img { filter: contrast(var(--lc, 1.5)) brightness(var(--lb, .96)) url(#newsprint); }
+.plate > a:hover img, .plate > a:focus-visible img { filter: none; }
+
+
+/* ---- Studio pass: steps, file picker, overlay thumbs, live look ---- */
+.step__title, .catalogue.step legend { text-transform: none; }
+.step .process { margin-top: 14px; }
+.step .field--headline { margin: 0; }
+.process__row + .field__hint { margin-top: 8px; }
+
+/* Overlay thumbnails sit on paper with a light brown hatch instead of a transparency grid */
+.overlay__thumb { background: var(--card) repeating-linear-gradient(45deg, transparent 0 6px, rgba(90, 62, 36, .22) 6px 7px); border: 1px solid var(--ink); }
+
+/* Native file input replaced by a styled label */
+.filebtn { display: inline-flex; align-items: center; cursor: pointer; }
+.filebtn__input { position: absolute; width: 1px; height: 1px; opacity: 0; overflow: hidden; }
+.filebtn__input:focus-visible + .upload__name, .upload__row:has(.filebtn__input:focus-visible) .filebtn { outline: 3px solid var(--red); outline-offset: 2px; }
+.upload__name { font: 13px var(--type); letter-spacing: 1px; text-transform: uppercase; color: var(--muted); overflow-wrap: anywhere; }
+.upload label.filebtn { font: inherit; }
+
+/* Thumbnail captions */
+.shot__bar { justify-content: flex-start; text-align: left; }
+.shot__bar form { margin-left: auto; }
+.shot__bar time { text-align: left; white-space: nowrap; }
+
+/* The viewfinder shows exactly the treatment the gallery prints */
+.viewfinder video, .viewfinder img#upload-preview { filter: none; }
+.viewfinder__frame { --look: none; filter: var(--look) contrast(1.5) brightness(.96) url(#newsprint); }

@@ -50,9 +50,10 @@ test('studio page: overlays, disabled capture button, upload fallback, script, t
   const app = await startAccountApp();
   const b = await member(app);
   const page = (await b.request('/studio')).text;
-  assert.equal((page.match(/name="overlay"/g) || []).length, 6);
+  assert.equal((page.match(/name="overlay"/g) || []).length, 5); // no "No overlay" choice
+  assert.doesNotMatch(page, /name="overlay"[^>]*checked/); // nothing preselected, so capture starts disabled
   assert.match(page, /<button type="button" id="capture" class="btn btn--primary" disabled>/);
-  assert.match(page, /<input type="file" id="image" name="image" accept="image\/png">/);
+  assert.match(page, /<input class="filebtn__input" type="file" id="image" name="image" accept="image\/png">/);
   assert.match(page, /<form id="studio-form" action="\/photos" method="post" enctype="multipart\/form-data">/);
   assert.match(page, /<script src="\/js\/studio.js" defer><\/script>/);
   assert.match(page, /data-csrf="[A-Za-z0-9_-]{43}"/);
@@ -109,13 +110,13 @@ test('metadata in the upload is stripped from the stored file', async () => {
   await app.stop();
 });
 
-test('an overlay is optional: no overlay gives a plain photograph', async () => {
+test('an overlay is required: a missing or empty overlay is refused', async () => {
   const app = await startAccountApp();
   const b = await member(app);
   for (const overlay of [null, '']) {
-    assert.equal((await upload(b, { overlay, png: solidPng(64, 48, [30, 120, 200, 255]), json: true })).status, 201);
+    assert.equal((await upload(b, { overlay, png: solidPng(64, 48, [30, 120, 200, 255]), json: true })).status, 400);
   }
-  assert.equal(files(app).length, 2);
+  assert.equal(files(app).length, 0);
   await app.stop();
 });
 

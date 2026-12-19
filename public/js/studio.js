@@ -35,6 +35,7 @@
   var fileInput = document.getElementById('image');
   var uploadPreview = document.getElementById('upload-preview');
   var uploadCard = document.getElementById('upload-card');
+  var uploadName = document.getElementById('upload-name');
   var uploadSend = document.getElementById('upload-send');
   var uploadClear = document.getElementById('upload-clear');
   var result = document.getElementById('result');
@@ -72,8 +73,8 @@
     video.hidden = picked;
     uploadPreview.hidden = !picked;
     uploadClear.hidden = !picked;
-    capture.disabled = !stream || picked || busy || counting;
-    uploadSend.disabled = !picked || busy;
+    capture.disabled = !overlay || !stream || picked || busy || counting;
+    uploadSend.disabled = !overlay || !picked || busy;
     if (overlay && !hintShown && !dragHint.dataset.done) {
       hintShown = true;
       dragHint.hidden = false;
@@ -81,7 +82,8 @@
     }
     if (busy) hint.textContent = 'Developing\u2026';
     else if (counting) hint.textContent = 'Hold still\u2026';
-    else if (picked) hint.textContent = overlay ? 'Place the overlay, then press Upload below.' : 'Press Upload below.';
+    else if (!overlay) hint.textContent = 'Choose an overlay to begin.';
+    else if (picked) hint.textContent = 'Place the overlay, then press Upload below.';
     else if (cameraFailed) hint.textContent = 'No camera. Upload a PNG instead, further down.';
     else if (!stream) hint.textContent = 'Waiting for the camera\u2026';
     else hint.textContent = 'Ready when you are.';
@@ -145,10 +147,11 @@
     startCamera();
   });
 
-  var LOOKS = { none: '', sepia: 'sepia(1)', mono: 'grayscale(1) contrast(1.15)', halftone: 'grayscale(1) contrast(1.8)' };
+  // The process is applied first, then the same newsprint treatment the gallery uses (see style.css).
+  var LOOKS = { none: 'none', sepia: 'sepia(1)', mono: 'grayscale(1) contrast(1.15)', halftone: 'grayscale(1) contrast(1.8)' };
   var frame = document.querySelector('.viewfinder__frame');
   form.addEventListener('change', function (event) {
-    if (event.target.name === 'filter') frame.style.filter = LOOKS[event.target.value] || '';
+    if (event.target.name === 'filter') frame.style.setProperty('--look', LOOKS[event.target.value] || 'none');
   });
 
   // --- Overlay placement ---------------------------------------------------------------------
@@ -434,6 +437,7 @@
     uploadUrl = null;
     uploadPreview.removeAttribute('src');
     fileInput.value = '';
+    uploadName.textContent = 'No file chosen';
     sync();
   }
 
@@ -446,6 +450,7 @@
       result.hidden = true;
       frame.scrollIntoView({ behavior: reducedMotion() ? 'auto' : 'smooth', block: 'center' });
     }
+    uploadName.textContent = file ? file.name : 'No file chosen';
     sync();
   });
 

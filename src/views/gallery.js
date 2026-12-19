@@ -36,9 +36,9 @@ const backOf = (base, number) => (number === 1 ? base : `${base}?page=${number}`
 
 // Small ads and notices dropped between the stories, each in its own typeface, to keep the columns full.
 const FILLERS = [
-  html`<aside class="filler filler--inv" aria-label="Advertisement"><h3 class="filler--cond">Snap!</h3><p>Moustaches fitted while you wait. Apply within the studio.</p></aside>`,
+  html`<aside class="filler filler--inv" aria-label="Advertisement"><h3 class="filler--cond">Snap!</h3><p>Moustaches fitted while you wait.</p><p>Top hats, 2d. Monocles, 3d. Ghosts on request.</p><p>Apply within the studio.</p></aside>`,
   html`<aside class="filler filler--tiny" aria-label="Classifieds"><p><strong>WANTED:</strong> cats in hats. <strong>LOST:</strong> one overlay, near a top hat. <strong>TO LET:</strong> airy background, no pets. <strong>FOUND:</strong> a smile. <strong>SALE:</strong> tripod, one careful owner.</p></aside>`,
-  html`<aside class="filler filler--orn" aria-label="Advertisement"><p>Dr. Flash&rsquo;s Celebrated Developing Tonic</p><p>&mdash; &#10086; &mdash;</p></aside>`,
+  html`<aside class="filler filler--orn" aria-label="Advertisement"><p>Dr. Flash&rsquo;s Celebrated Developing Tonic</p><p>&mdash; &#10086; &mdash;</p><p>Small bottle 6d &middot; Large bottle 1s &middot; Cures blur, fog and fading.</p></aside>`,
   html`<aside class="filler filler--cond" aria-label="Advertisement"><p>Lost your good side?</p><p>Retake it daily in the Studio</p></aside>`,
   html`<aside class="filler filler--tiny" aria-label="Situations"><p><strong>SITUATIONS VACANT:</strong> models, mascots, moustaches. <strong>WANTED:</strong> a hat that fits. <strong>PERSONAL:</strong> Will the gentleman who blinked please return? <strong>NOTICE:</strong> dogs must be on a lead, cats may do as they please.</p></aside>`,
   html`<aside class="filler filler--inv" aria-label="Advertisement"><h3 class="filler--orn">Grand Sale</h3><p>All overlays half price. No refunds on ghosts.</p></aside>`,

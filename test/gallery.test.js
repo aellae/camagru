@@ -256,7 +256,7 @@ test('sharing: Open Graph tags with absolute URLs, plain share links, no third-p
   for (const host of ['twitter.com/intent/tweet', 'facebook.com/sharer', 'wa.me/']) assert.ok(text.includes(host), host);
   assert.match(text, /href="mailto:\?subject=/);
   assert.equal((text.match(/rel="noopener noreferrer"/g) || []).length, 3);
-  assert.deepEqual([...text.matchAll(/<script[^>]*src="([^"]+)"/g)].map((m) => m[1]), ['/js/forms.js', '/js/ajax.js', '/js/gallery.js'], 'only our own scripts');
+  assert.deepEqual([...text.matchAll(/<script[^>]*src="([^"]+)"/g)].map((m) => m[1]), ['/js/forms.js', '/js/levels.js', '/js/ajax.js', '/js/gallery.js'], 'only our own scripts');
   assert.match(text, new RegExp(`value="http://localhost/gallery/${id}"`));
   await app.stop();
 });

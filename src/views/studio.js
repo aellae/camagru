@@ -20,21 +20,35 @@ export const studioPage = (ctx, { overlays, photos }) => layout({
   body: html`<p class="kicker">Arts &amp; Leisure &middot; Darkroom Report</p>
 <h1 class="headline">The Studio</h1>
 <p class="byline">By our Special Photographer &middot; Developed on the server</p>
-<p class="deck">Pick an overlay if you like, strike a pose, and the press does the rest. The final photograph is composed on the server.</p>
+<p class="deck">Pick an overlay and a printing process, strike a pose, and the press does the rest. The final photograph is composed on the server.</p>
 <div class="studio" data-csrf="${csrfToken(ctx)}" data-endpoint="/photos">
 <section class="studio__main" aria-label="Camera and overlays">
 <form id="studio-form" action="/photos" method="post" enctype="multipart/form-data">
 ${csrfField(ctx)}
 <input type="hidden" name="cx" value="0.5" id="place-cx"><input type="hidden" name="cy" value="0.5" id="place-cy"><input type="hidden" name="scale" value="1" id="place-scale">
 <fieldset class="catalogue step">
-<legend><span class="step__no">1</span> Choose an overlay <small>(optional)</small></legend>
+<legend><span class="step__no">1</span> Choose an overlay</legend>
 <div class="catalogue__grid">
-<label class="overlay overlay--none"><input type="radio" name="overlay" value="" checked><span class="overlay__thumb overlay__thumb--none" aria-hidden="true"></span><span class="overlay__name">No overlay</span></label>
-${overlays.map((o) => html`<label class="overlay"><input type="radio" name="overlay" value="${o.id}"><span class="overlay__thumb"><img src="/overlays/${o.id}.png" width="160" height="120" alt=""></span><span class="overlay__name">${o.name}</span></label>`)}
+${overlays.map((o) => html`<label class="overlay"><input type="radio" name="overlay" value="${o.id}" required><span class="overlay__thumb"><img src="/overlays/${o.id}.png" width="160" height="120" alt=""></span><span class="overlay__name">${o.name}</span></label>`)}
 </div>
 </fieldset>
+<section class="step" aria-labelledby="step-look">
+<h2 class="step__title" id="step-look"><span class="step__no">2</span> Printing process</h2>
+<div class="field field--headline">
+<label for="headline">Headline (optional)</label>
+<input id="headline" name="headline" type="text" maxlength="80" autocomplete="off" placeholder="Cat Launched Into Orbit, Crowds Cheer">
+<p class="field__hint">A newspaper-style headline for your photograph, up to 80 characters.</p>
+</div>
+<fieldset class="process">
+<legend>Printing Process</legend>
+<div class="process__row">
+${[['none', 'Plain'], ['sepia', 'Sepia'], ['mono', 'Wire photo'], ['halftone', 'Halftone']].map(([value, label]) => html`<label class="process__option"><input type="radio" name="filter" value="${value}"${value === 'none' ? ' checked' : ''}><span>${label}</span></label>`)}
+</div>
+<p class="field__hint" id="process-hint">The viewfinder shows the process live, and the press applies it to the finished photograph. Choose before you shoot.</p>
+</fieldset>
+</section>
 <section class="step" aria-labelledby="step-pose">
-<h2 class="step__title" id="step-pose"><span class="step__no">2</span> Strike a pose</h2>
+<h2 class="step__title" id="step-pose"><span class="step__no">3</span> Strike a pose</h2>
 <figure class="viewfinder">
 <div class="viewfinder__frame">
 <video id="camera" autoplay playsinline muted disablepictureinpicture></video>
@@ -55,25 +69,10 @@ ${overlays.map((o) => html`<label class="overlay"><input type="radio" name="over
 <button type="button" id="capture" class="btn btn--primary" disabled>Take photo</button>
 <button type="button" class="btn" id="flip" hidden>Switch camera</button>
 <label class="shutter__timer"><input type="checkbox" id="timer"> 3-second timer</label>
-<p class="shutter__hint" id="capture-hint">Waiting for the camera…</p>
+<p class="shutter__hint" id="capture-hint">Choose an overlay to begin.</p>
 </div>
 </figure>
 </section>
-<details class="step finish">
-<summary><span class="step__no">3</span> Finishing touches <span class="finish__opt">headline and printing process, optional</span></summary>
-<div class="field field--headline">
-<label for="headline">Headline (optional)</label>
-<input id="headline" name="headline" type="text" maxlength="80" autocomplete="off" placeholder="Cat Launched Into Orbit, Crowds Cheer">
-<p class="field__hint">A newspaper-style headline for your photograph, up to 80 characters.</p>
-</div>
-<fieldset class="process">
-<legend>Printing Process</legend>
-<div class="process__row">
-${[['none', 'Plain'], ['sepia', 'Sepia'], ['mono', 'Wire photo'], ['halftone', 'Halftone']].map(([value, label]) => html`<label class="process__option"><input type="radio" name="filter" value="${value}"${value === 'none' ? ' checked' : ''}><span>${label}</span></label>`)}
-</div>
-<p class="field__hint" id="process-hint">Applied to the finished photograph by the press. The halftone dots only appear in the final print.</p>
-</fieldset>
-</details>
 <section class="result" id="result" aria-labelledby="result-title" tabindex="-1" hidden>
 <h2 class="result__title" id="result-title">Hot off the press</h2>
 <img id="result-img" width="320" height="240" alt="Your new photograph">
@@ -83,9 +82,8 @@ ${[['none', 'Plain'], ['sepia', 'Sepia'], ['mono', 'Wire photo'], ['halftone', '
 </div>
 </section>
 <section class="upload" id="upload-card" aria-labelledby="upload-title">
-<div class="upload__text"><strong id="upload-title">No webcam? Upload a picture</strong><span>Pick a PNG and it appears in the viewfinder, with the overlay on it if you chose one.</span></div>
-<label for="image">PNG file</label>
-<div class="upload__row"><input type="file" id="image" name="image" accept="image/png"><button type="submit" class="btn" id="upload-send">Upload</button><button type="button" class="btn" id="upload-clear" hidden>Use the camera instead</button></div>
+<div class="upload__text"><strong id="upload-title">No webcam? Upload a picture</strong><span>Choose an overlay first, then pick a PNG: it appears in the viewfinder with the overlay on it.</span></div>
+<div class="upload__row"><label class="btn filebtn" for="image">Choose PNG file</label><input class="filebtn__input" type="file" id="image" name="image" accept="image/png"><span class="upload__name" id="upload-name">No file chosen</span><button type="submit" class="btn" id="upload-send">Upload</button><button type="button" class="btn" id="upload-clear" hidden>Use the camera instead</button></div>
 <p class="field__hint">PNG only, up to 8 MB. It is cropped to 4:3 and the overlay is added on the server.</p>
 </section>
 </form>

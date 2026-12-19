@@ -70,10 +70,11 @@ export async function createPhoto(ctx) {
   if (!ctx.user) return reject(ctx, 401, 'Please sign in first.');
   guard(ctx, `photo:${ctx.user.id}`, 60);
   ctx.throttle.add(`photo:${ctx.user.id}`, 10 * 60_000);
-  // An overlay is optional: missing or empty means a plain photograph. A name that is given must exist.
+  // An overlay is required: a photograph is always a superposition.
   const overlayId = ctx.form.overlay === undefined ? '' : String(ctx.form.overlay);
-  const overlay = overlayId === '' ? null : ctx.overlays.get(overlayId);
-  if (overlayId !== '' && !overlay) return reject(ctx, 400, 'That overlay does not exist.');
+  if (overlayId === '') return reject(ctx, 400, 'Choose an overlay first.');
+  const overlay = ctx.overlays.get(overlayId);
+  if (!overlay) return reject(ctx, 400, 'That overlay does not exist.');
   const file = ctx.files.image;
   if (!file) return reject(ctx, 400, 'Choose a PNG image first.');
   const filter = ctx.form.filter === undefined || ctx.form.filter === '' ? 'none' : ctx.form.filter;
@@ -85,7 +86,7 @@ export async function createPhoto(ctx) {
 
   let png;
   try {
-    png = composePhoto(file.data, overlay?.image ?? null, placement, filter); // decode, crop, resize, overlay, re-encode
+    png = composePhoto(file.data, overlay.image, placement, filter); // decode, crop, resize, overlay, re-encode
   } catch (err) {
     if (err instanceof PngError) return reject(ctx, 400, err.message);
     throw err;

@@ -74,7 +74,7 @@ ${head}
   <filter id="rough" x="-2%" y="-2%" width="104%" height="104%"><feTurbulence type="fractalNoise" baseFrequency=".04" numOctaves="2" seed="3" result="t"/><feDisplacementMap in="SourceGraphic" in2="t" scale="1.5"/></filter>
   <filter id="newsprint" x="0" y="0" width="100%" height="100%" color-interpolation-filters="sRGB">
     <feColorMatrix type="matrix" values=".33 .59 .11 0 0  .33 .59 .11 0 0  .33 .59 .11 0 0  0 0 0 1 0"/>
-    <feComponentTransfer><feFuncR type="table" tableValues=".32 .40 .58 .78 .92 .98"/><feFuncG type="table" tableValues=".22 .29 .47 .68 .84 .92"/><feFuncB type="table" tableValues=".14 .19 .32 .48 .62 .70"/></feComponentTransfer>
+    <feComponentTransfer><feFuncR type="table" tableValues=".36 .58 .72 .84 .94 1"/><feFuncG type="table" tableValues=".30 .52 .66 .80 .92 1"/><feFuncB type="table" tableValues=".23 .43 .57 .73 .89 1"/></feComponentTransfer>
   </filter>
   <filter id="halftone" x="0" y="0" width="100%" height="100%" color-interpolation-filters="sRGB">
     <feColorMatrix type="saturate" values="0" result="grey"/>
@@ -107,6 +107,7 @@ ${wide ? html`<div class="page__grid">${side.left}<div class="page__main">${body
 <span class="footer__more">Published by the Camagru Press &middot; Letters to the Editor are welcome beneath every photograph &middot; No part of this paper may be reproduced without the photographer&rsquo;s consent &middot; Corrections are printed on request.</span></footer>
 </div>
 <script src="/js/forms.js" defer></script>
+<script src="/js/levels.js" defer></script>
 ${scripts.map((src) => html`<script src="${src}" defer></script>`)}
 </body>
 </html>`;
