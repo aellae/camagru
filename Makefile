@@ -1,5 +1,7 @@
 NAME		= camagru
 COMPOSE		= docker compose -p $(NAME)
+NODE		= node --disable-warning=ExperimentalWarning
+DEV_PORT	= 3000
 
 all: $(NAME)
 
@@ -19,14 +21,48 @@ fclean:
 
 re: fclean all
 
+ps:
+	$(COMPOSE) ps
+
 logs:
 	$(COMPOSE) logs -f
 
 # Create the demo account (demo / Demo-Pass123) in the running stack. Development only.
 seed:
-	$(COMPOSE) exec web node --disable-warning=ExperimentalWarning src/seed.js
+	$(COMPOSE) exec web $(NODE) src/seed.js
+
+# Run the app on the host with auto-reload (database in ./data), sending mail to the Mailpit container.
+dev:
+	$(COMPOSE) up -d mail
+	@echo "App:  http://localhost:$(DEV_PORT)"
+	@echo "Mail: http://localhost:8025"
+	PORT=$(DEV_PORT) BASE_URL=http://localhost:$(DEV_PORT) SMTP_HOST=127.0.0.1 SMTP_PORT=1025 \
+		$(NODE) --watch src/server.js
 
 test:
 	npm test
 
-.PHONY: all $(NAME) clean fclean re logs seed test
+# Browser tests. Installs Playwright and Chromium into e2e/ on first run.
+e2e: e2e/node_modules
+	cd e2e && npm test
+
+e2e/node_modules: e2e/package-lock.json
+	cd e2e && npm ci && npm run install-browsers
+	@touch $@
+
+check: test e2e
+
+help:
+	@echo "make          build and start the stack (app :8088, mail :8025)"
+	@echo "make dev      run the app on the host with --watch (app :$(DEV_PORT))"
+	@echo "make seed     create the demo account in the running stack"
+	@echo "make ps       container status"
+	@echo "make logs     follow container logs"
+	@echo "make test     unit tests (node:test)"
+	@echo "make e2e      browser tests (Playwright, installed on first run)"
+	@echo "make check    both test suites"
+	@echo "make clean    stop the stack, keep data"
+	@echo "make fclean   stop the stack, wipe data and image"
+	@echo "make re       fclean, then all"
+
+.PHONY: all $(NAME) clean fclean re ps logs seed dev test e2e check help

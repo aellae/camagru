@@ -39,9 +39,12 @@ function halftone({ width, height, data }) {
     }
   }
   const half = Math.ceil(CELL / 2);
+  // Dot centres near the edge can fall outside the picture: clamp them in, so the window is never empty.
   const average = (cx, cy) => {
-    const x0 = Math.max(0, Math.floor(cx) - half); const x1 = Math.min(width, Math.floor(cx) + half + 1);
-    const y0 = Math.max(0, Math.floor(cy) - half); const y1 = Math.min(height, Math.floor(cy) + half + 1);
+    const px = Math.min(width - 1, Math.max(0, Math.floor(cx)));
+    const py = Math.min(height - 1, Math.max(0, Math.floor(cy)));
+    const x0 = Math.max(0, px - half); const x1 = Math.min(width, px + half + 1);
+    const y0 = Math.max(0, py - half); const y1 = Math.min(height, py + half + 1);
     const total = sum[y1 * stride + x1] - sum[y0 * stride + x1] - sum[y1 * stride + x0] + sum[y0 * stride + x0];
     return total / ((x1 - x0) * (y1 - y0));
   };

@@ -1,8 +1,13 @@
+# The Dockerfile copies only what it needs; this keeps the build context small and secret-free.
 .git
+.github
 .env
 data
+storage/uploads
 design
+tools
+test
+e2e
 node_modules
 *.pdf
 *.md
-e2e

@@ -71,3 +71,13 @@ test('halftone handles tiny and odd sizes', () => {
     assert.doesNotThrow(() => applyFilter(flat(w, h, [100, 120, 140]), 'halftone'), `${w}x${h}`);
   }
 });
+
+// Nothing can be darker than the ink (42, 31, 22): a darker pixel is a NaN written as 0.
+test('halftone: no pure black dots along the edges, in either orientation', () => {
+  for (const [w, h] of [[640, 480], [480, 640]]) {
+    const img = applyFilter(flat(w, h, [255, 255, 255]), 'halftone');
+    for (let i = 0; i < img.data.length; i += 4) {
+      if (img.data[i] < 42) assert.fail(`black at (${(i / 4) % w}, ${Math.floor(i / 4 / w)}) in a white ${w}x${h} picture`);
+    }
+  }
+});

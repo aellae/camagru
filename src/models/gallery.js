@@ -21,11 +21,16 @@ const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
 
 // The photographs that received the most likes in the last seven days (only likes given in that
 // window count), ties broken by the newer photograph. Photographs with no recent like are left out.
+// Starts from the recent likes (idx_likes_created), picks the top few, and only then builds their
+// cards, so the cost follows the week's activity rather than the size of the whole gallery.
 export const mostApplauded = (db, viewerId, now = Date.now()) =>
   db.all(
-    `SELECT c.*, (SELECT COUNT(*) FROM likes w WHERE w.image_id = c.id AND w.created_at >= ?) AS week
-       FROM (${CARD}) c WHERE week > 0 ORDER BY week DESC, c.created_at DESC, c.id DESC LIMIT ?`,
-    new Date(now - WEEK_MS).toISOString(), viewerId ?? 0, TOP_LIMIT,
+    `WITH recent AS (SELECT image_id, COUNT(*) AS week FROM likes WHERE created_at >= ? GROUP BY image_id),
+          top AS (SELECT r.image_id, r.week, i.created_at, i.id FROM recent r JOIN images i ON i.id = r.image_id
+                  ORDER BY r.week DESC, i.created_at DESC, i.id DESC LIMIT ?)
+     SELECT c.*, top.week FROM top JOIN (${CARD}) c ON c.id = top.image_id
+      ORDER BY top.week DESC, top.created_at DESC, top.id DESC`,
+    new Date(now - WEEK_MS).toISOString(), TOP_LIMIT, viewerId ?? 0,
   );
 
 // A member's public face: only verified accounts have one. Email and the like are never included.

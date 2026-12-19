@@ -127,6 +127,28 @@ export function overlayOver(base, overlay) {
   return base;
 }
 
+// Resizes an RGBA image with transparency to exactly dstW x dstH (cover crop when the aspect
+// ratio differs). Colors are resampled premultiplied by alpha, so soft edges keep no halo.
+export function resizeRgba({ width, height, data }, dstW, dstH) {
+  const color = Buffer.alloc(data.length);
+  const a = Buffer.alloc(data.length);
+  for (let i = 0; i < data.length; i += 4) {
+    const al = data[i + 3];
+    color[i] = Math.round((data[i] * al) / 255); color[i + 1] = Math.round((data[i + 1] * al) / 255); color[i + 2] = Math.round((data[i + 2] * al) / 255);
+    a[i] = a[i + 1] = a[i + 2] = al;
+  }
+  const scaled = coverResize({ width, height, data: color }, dstW, dstH).data;
+  const alpha = coverResize({ width, height, data: a }, dstW, dstH).data;
+  const out = Buffer.alloc(dstW * dstH * 4);
+  for (let i = 0; i < out.length; i += 4) {
+    const al = alpha[i];
+    if (al === 0) continue;
+    for (let c = 0; c < 3; c++) out[i + c] = Math.min(255, Math.round((scaled[i + c] * 255) / al));
+    out[i + 3] = al;
+  }
+  return { width: dstW, height: dstH, data: out };
+}
+
 export const SCALE_MIN = 0.25;
 export const SCALE_MAX = 3;
 export const DEFAULT_PLACEMENT = Object.freeze({ cx: 0.5, cy: 0.5, scale: 1 });
@@ -157,18 +179,22 @@ export function placeOverlay(overlay, { cx, cy, scale } = DEFAULT_PLACEMENT) {
   const layer = { width: W, height: H, data: Buffer.alloc(W * H * 4) };
   const left = Math.round(cx * W - tw / 2);
   const top = Math.round(cy * H - th / 2);
+  const x0 = Math.max(0, left);
+  const x1 = Math.min(W, left + tw);
+  if (x1 <= x0) return layer;
   for (let y = Math.max(0, top); y < Math.min(H, top + th); y++) {
-    for (let x = Math.max(0, left); x < Math.min(W, left + tw); x++) {
+    if (!alpha) { // same size, only moved: copy whole visible rows
+      const s = ((y - top) * tw + (x0 - left)) * 4;
+      layer.data.set(data.subarray(s, s + (x1 - x0) * 4), (y * W + x0) * 4);
+      continue;
+    }
+    for (let x = x0; x < x1; x++) {
       const s = ((y - top) * tw + (x - left)) * 4;
       const d = (y * W + x) * 4;
-      if (alpha) {
-        const al = alpha[s];
-        if (al === 0) continue;
-        for (let c = 0; c < 3; c++) layer.data[d + c] = Math.min(255, Math.round((scaled.data[s + c] * 255) / al));
-        layer.data[d + 3] = al;
-      } else {
-        layer.data.set(data.subarray(s, s + 4), d);
-      }
+      const al = alpha[s];
+      if (al === 0) continue;
+      for (let c = 0; c < 3; c++) layer.data[d + c] = Math.min(255, Math.round((scaled.data[s + c] * 255) / al));
+      layer.data[d + 3] = al;
     }
   }
   return layer;

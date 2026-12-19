@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { decodePng } from './png.js';
-import { ORIENTATIONS } from './image.js';
+import { decodePng, encodePng } from './png.js';
+import { ORIENTATIONS, resizeRgba } from './image.js';
 
 function load(dir, file, orientation, id) {
   const image = decodePng(readFileSync(join(dir, file)));
@@ -28,4 +28,15 @@ export function loadOverlays(dir) {
     });
   }
   return overlays;
+}
+
+// Catalogue thumbnails: half size (sharp on 2x screens at the catalogue's width), made on first
+// request and kept. About a tenth of the bytes of the full overlay.
+export function thumbnail(overlay, orientation) {
+  overlay.thumbs ??= {};
+  if (!overlay.thumbs[orientation]) {
+    const source = orientation === 'portrait' ? overlay.portrait : overlay.image;
+    overlay.thumbs[orientation] = encodePng(resizeRgba(source, source.width / 2, source.height / 2));
+  }
+  return overlay.thumbs[orientation];
 }

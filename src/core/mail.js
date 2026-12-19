@@ -61,7 +61,7 @@ export function createMailer({ host, port, from }) {
     async function reply() {
       for (;;) {
         const lines = buffer.split('\r\n');
-        const end = lines.findIndex((l, i) => i < lines.length - 1 && /^\d{3} /.test(l));
+        const end = lines.findIndex((l, i) => i < lines.length - 1 && /^\d{3}(?: |$)/.test(l));
         if (end !== -1) {
           buffer = lines.slice(end + 1).join('\r\n');
           return lines.slice(0, end + 1).join('\n');

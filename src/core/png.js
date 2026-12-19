@@ -44,6 +44,7 @@ function passes(width, height, interlaced) {
   return list.map(([x0, y0, dx, dy]) => ({ x0, y0, dx, dy, w: passSize(width, x0, dx), h: passSize(height, y0, dy) }));
 }
 
+// One branch per row, not per byte: this loop runs over every byte of every upload.
 function unfilter(raw, offset, rowBytes, rows, bpp) {
   const out = new Uint8Array(rowBytes * rows);
   for (let y = 0; y < rows; y++) {
@@ -51,25 +52,33 @@ function unfilter(raw, offset, rowBytes, rows, bpp) {
     const src = offset + y * (rowBytes + 1) + 1;
     const row = y * rowBytes;
     const up = row - rowBytes;
+    const first = y > 0;
     if (type > 4) fail('The PNG file is corrupt (bad filter).');
-    for (let i = 0; i < rowBytes; i++) {
-      const x = raw[src + i];
-      const a = i >= bpp ? out[row + i - bpp] : 0;
-      const b = y > 0 ? out[up + i] : 0;
-      let value;
-      if (type === 0) value = x;
-      else if (type === 1) value = x + a;
-      else if (type === 2) value = x + b;
-      else if (type === 3) value = x + ((a + b) >> 1);
-      else {
-        const c = y > 0 && i >= bpp ? out[up + i - bpp] : 0;
-        const p = a + b - c;
-        const pa = Math.abs(p - a);
-        const pb = Math.abs(p - b);
-        const pc = Math.abs(p - c);
-        value = x + (pa <= pb && pa <= pc ? a : pb <= pc ? b : c);
+    if (type === 0 || (type === 2 && !first)) {
+      out.set(raw.subarray(src, src + rowBytes), row);
+    } else if (type === 1 || (type === 4 && !first)) {
+      // Paeth with no row above always picks the left neighbour, same as Sub.
+      for (let i = 0; i < bpp && i < rowBytes; i++) out[row + i] = raw[src + i];
+      for (let i = bpp; i < rowBytes; i++) out[row + i] = raw[src + i] + out[row + i - bpp];
+    } else if (type === 2) {
+      for (let i = 0; i < rowBytes; i++) out[row + i] = raw[src + i] + out[up + i];
+    } else if (type === 3) {
+      for (let i = 0; i < rowBytes; i++) {
+        const a = i >= bpp ? out[row + i - bpp] : 0;
+        const b = first ? out[up + i] : 0;
+        out[row + i] = raw[src + i] + ((a + b) >> 1);
       }
-      out[row + i] = value & 255;
+    } else {
+      for (let i = 0; i < bpp && i < rowBytes; i++) out[row + i] = raw[src + i] + out[up + i];
+      for (let i = bpp; i < rowBytes; i++) {
+        const a = out[row + i - bpp];
+        const b = out[up + i];
+        const c = out[up + i - bpp];
+        const pa = b > c ? b - c : c - b;          // |p - a|
+        const pb = a > c ? a - c : c - a;          // |p - b|
+        const pc = a + b > 2 * c ? a + b - 2 * c : 2 * c - a - b; // |p - c|
+        out[row + i] = raw[src + i] + (pa <= pb && pa <= pc ? a : pb <= pc ? b : c);
+      }
     }
   }
   return out;
@@ -155,6 +164,17 @@ export function decodePng(buf, limits = {}) {
     for (let y = 0; y < h; y++) {
       const base = y * rowBytes;
       let o = ((y0 + y * dy) * width + x0) * 4;
+      // Fast paths for 8-bit samples, by far the most common (webcam captures, phone pictures).
+      if (depth === 8 && colorType === 6 && dx === 1) {
+        out.set(pixels.subarray(base, base + rowBytes), o);
+        continue;
+      }
+      if (depth === 8 && colorType === 2 && !keyRgb) {
+        for (let x = 0, s = base; x < w; x++, o += dx * 4, s += 3) {
+          out[o] = pixels[s]; out[o + 1] = pixels[s + 1]; out[o + 2] = pixels[s + 2]; out[o + 3] = 255;
+        }
+        continue;
+      }
       for (let x = 0; x < w; x++, o += dx * 4) {
         let r; let g; let b; let a = 255;
         if (colorType === 6) {
@@ -193,39 +213,46 @@ function chunk(type, data) {
 }
 
 // Picks the filter that leaves the smallest residuals for each row (the usual heuristic).
+// Each filter has its own tight loop: no per-byte branching on the filter type.
 function filterRows(pixels, width, height, channels) {
   const rowBytes = width * channels;
   const out = Buffer.alloc((rowBytes + 1) * height);
-  const candidates = [0, 1, 2, 3, 4].map(() => new Uint8Array(rowBytes));
+  const lines = [0, 1, 2, 3, 4].map(() => new Uint8Array(rowBytes));
+  const zero = new Uint8Array(rowBytes);
+  const score = (line) => {
+    let sum = 0;
+    for (let i = 0; i < rowBytes; i++) { const v = line[i]; sum += v < 128 ? v : 256 - v; }
+    return sum;
+  };
   for (let y = 0; y < height; y++) {
-    const row = y * rowBytes;
+    const cur = pixels.subarray(y * rowBytes, (y + 1) * rowBytes);
+    const prev = y > 0 ? pixels.subarray((y - 1) * rowBytes, y * rowBytes) : zero;
+    const [none, sub, up, avg, paeth] = lines;
+    none.set(cur);
+    for (let i = 0; i < channels; i++) {
+      sub[i] = cur[i];
+      up[i] = cur[i] - prev[i];
+      avg[i] = cur[i] - (prev[i] >> 1);
+      paeth[i] = cur[i] - prev[i];
+    }
+    for (let i = channels; i < rowBytes; i++) {
+      const x = cur[i]; const a = cur[i - channels]; const b = prev[i]; const c = prev[i - channels];
+      sub[i] = x - a;
+      up[i] = x - b;
+      avg[i] = x - ((a + b) >> 1);
+      const pa = b > c ? b - c : c - b;
+      const pb = a > c ? a - c : c - a;
+      const pc = a + b > 2 * c ? a + b - 2 * c : 2 * c - a - b;
+      paeth[i] = x - (pa <= pb && pa <= pc ? a : pb <= pc ? b : c);
+    }
     let best = 0;
     let bestScore = Infinity;
     for (let type = 0; type < 5; type++) {
-      const line = candidates[type];
-      let score = 0;
-      for (let i = 0; i < rowBytes; i++) {
-        const x = pixels[row + i];
-        const a = i >= channels ? pixels[row + i - channels] : 0;
-        const b = y > 0 ? pixels[row - rowBytes + i] : 0;
-        let predicted = 0;
-        if (type === 1) predicted = a;
-        else if (type === 2) predicted = b;
-        else if (type === 3) predicted = (a + b) >> 1;
-        else if (type === 4) {
-          const c = y > 0 && i >= channels ? pixels[row - rowBytes + i - channels] : 0;
-          const p = a + b - c;
-          const pa = Math.abs(p - a); const pb = Math.abs(p - b); const pc = Math.abs(p - c);
-          predicted = pa <= pb && pa <= pc ? a : pb <= pc ? b : c;
-        }
-        const v = (x - predicted) & 255;
-        line[i] = v;
-        score += v < 128 ? v : 256 - v;
-      }
-      if (score < bestScore) { bestScore = score; best = type; }
+      const s = score(lines[type]);
+      if (s < bestScore) { bestScore = s; best = type; }
     }
     out[y * (rowBytes + 1)] = best;
-    out.set(candidates[best], y * (rowBytes + 1) + 1);
+    out.set(lines[best], y * (rowBytes + 1) + 1);
   }
   return out;
 }

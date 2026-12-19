@@ -47,6 +47,8 @@
         armDelete(form);
         return;
       }
+      if (form.dataset.busy) return; // a second press would delete an already deleted comment: 404
+      form.dataset.busy = '1';
       var item = form.closest('.letter');
       window.ajaxForm(form)
         .then(function (result) {

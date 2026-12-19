@@ -24,6 +24,8 @@ services:
     image: axllent/mailpit
     ports:
       - "8025:8025"
+      # SMTP, for `make dev` (app on the host). Loopback only.
+      - "127.0.0.1:1025:1025"
     restart: unless-stopped
 
 volumes:

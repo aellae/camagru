@@ -210,3 +210,10 @@ test('stored markup in a username-bearing page is escaped (usernames cannot hold
   assert.equal(app.db.get('SELECT COUNT(*) AS n FROM users').n, 0);
   await app.stop();
 });
+
+test('a malformed cookie from another app on the host does not break pages', async () => {
+  const app = await startApp();
+  const res = await fetch(`${app.base}/`, { headers: { cookie: 'foo=%E0%A4; bar=100%' } });
+  assert.equal(res.status, 200);
+  await app.stop();
+});

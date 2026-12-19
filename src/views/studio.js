@@ -29,7 +29,7 @@ ${csrfField(ctx)}
 <fieldset class="catalogue step">
 <legend><span class="step__no">1</span> Choose an overlay</legend>
 <div class="catalogue__grid">
-${overlays.map((o) => html`<label class="overlay"><input type="radio" name="overlay" value="${o.id}" data-cx="${o.place.cx}" data-cy="${o.place.cy}" data-scale="${o.place.scale}" required><span class="overlay__thumb"><img src="/overlays/${o.id}.png" data-id="${o.id}" width="160" height="120" alt=""></span><span class="overlay__name">${o.name}</span></label>`)}
+${overlays.map((o) => html`<label class="overlay"><input type="radio" name="overlay" value="${o.id}" data-cx="${o.place.cx}" data-cy="${o.place.cy}" data-scale="${o.place.scale}" required><span class="overlay__thumb"><img src="/overlays/${o.id}.thumb.png" data-id="${o.id}" width="160" height="120" alt=""></span><span class="overlay__name">${o.name}</span></label>`)}
 </div>
 </fieldset>
 <section class="step" aria-labelledby="step-look">

@@ -3,15 +3,17 @@ import { join } from 'node:path';
 import { randomBytes } from 'node:crypto';
 import { sendJson, redirect, wantsJson } from '../core/http.js';
 import { sendFile } from '../core/static.js';
-import { composePhoto, ORIENTATIONS, DEFAULT_PLACEMENT, SCALE_MIN, SCALE_MAX } from '../core/image.js';
+import { ORIENTATIONS, DEFAULT_PLACEMENT, SCALE_MIN, SCALE_MAX } from '../core/image.js';
 import { PngError } from '../core/png.js';
 import { guard } from '../core/throttle.js';
 import { normalizeHeadline } from '../core/validate.js';
 import { FILTER_NAMES } from '../core/filters.js';
+import { thumbnail } from '../core/overlays.js';
+import { crc32 } from 'node:zlib';
 import * as images from '../models/images.js';
 
 const FILE_NAME = /^[a-f0-9]{32}\.png$/;
-const OVERLAY_NAME = /^([a-z0-9-]+)(\.portrait)?\.png$/;
+const OVERLAY_NAME = /^([a-z0-9-]+)(\.portrait)?(\.thumb)?\.png$/;
 const notFound = () => Object.assign(new Error('Not found'), { status: 404 });
 
 // Answers a failed action: JSON for fetch() callers, flash message and redirect for plain forms.
@@ -46,7 +48,17 @@ export async function overlayFile(ctx) {
   const match = OVERLAY_NAME.exec(ctx.params.name);
   const overlay = match && ctx.overlays.get(match[1]);
   if (!overlay) throw notFound();
+  if (match[3]) return sendThumbnail(ctx, thumbnail(overlay, match[2] ? 'portrait' : 'landscape'));
   if (!(await sendFile(ctx.req, ctx.res, join(ctx.cfg.overlaysDir, match[2] ? overlay.portraitFile : overlay.file), { type: 'image/png' }))) throw notFound();
+}
+
+// Small catalogue picture, built in memory. The ETag lets browsers revalidate it cheaply.
+function sendThumbnail(ctx, png) {
+  const etag = `"${crc32(png).toString(16)}-${png.length.toString(16)}"`;
+  const headers = { 'Cache-Control': 'public, max-age=300', ETag: etag };
+  if (ctx.req.headers['if-none-match'] === etag) { ctx.res.writeHead(304, headers); return ctx.res.end(); }
+  ctx.res.writeHead(200, { ...headers, 'Content-Type': 'image/png', 'Content-Length': png.length });
+  ctx.res.end(ctx.req.method === 'HEAD' ? undefined : png);
 }
 
 // Optional overlay placement. Missing means the default; present but malformed or out of range is refused.
@@ -88,7 +100,7 @@ export async function createPhoto(ctx) {
 
   let png;
   try {
-    png = composePhoto(file.data, orientation === 'portrait' ? overlay.portrait : overlay.image, placement, filter, orientation); // decode, crop, resize, overlay, re-encode
+    png = await ctx.composer.compose(file.data, orientation === 'portrait' ? overlay.portrait : overlay.image, placement, filter, orientation); // decode, crop, resize, overlay, re-encode, in a worker thread
   } catch (err) {
     if (err instanceof PngError) return reject(ctx, 400, err.message);
     throw err;

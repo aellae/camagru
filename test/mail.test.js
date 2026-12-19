@@ -4,7 +4,7 @@ import net from 'node:net';
 import { createMailer } from '../src/core/mail.js';
 
 // Fake SMTP server that records the conversation.
-function fakeSmtp({ rejectRcpt = false } = {}) {
+function fakeSmtp({ rejectRcpt = false, ok = '250 ok' } = {}) {
   const log = { commands: [], data: '' };
   const server = net.createServer((sock) => {
     let inData = false;
@@ -31,7 +31,7 @@ function fakeSmtp({ rejectRcpt = false } = {}) {
         else if (/^RCPT/.test(line)) sock.write(rejectRcpt ? '550 no such user\r\n' : '250 ok\r\n');
         else if (line === 'DATA') { inData = true; sock.write('354 go\r\n'); }
         else if (line === 'QUIT') { sock.write('221 bye\r\n'); sock.end(); }
-        else sock.write('250 ok\r\n');
+        else sock.write(`${ok}\r\n`);
       }
     });
   });
@@ -82,4 +82,12 @@ test('SMTP rejection surfaces as an error', async () => {
 test('connection failure rejects instead of hanging', async () => {
   const mailer = createMailer({ host: '127.0.0.1', port: 1, from: 'a@b.test' });
   await assert.rejects(mailer.send({ to: 'x@y.test', subject: 's', text: 't' }));
+});
+
+test('accepts replies that are only a code, with no text after it', async () => {
+  const { server, log, port } = await fakeSmtp({ ok: '250' });
+  const mailer = createMailer({ host: '127.0.0.1', port, from: 'a@b.test' });
+  await mailer.send({ to: 'x@y.test', subject: 'Hi', text: 'hi' });
+  assert.ok(log.commands.includes('MAIL FROM:<a@b.test>'));
+  server.close();
 });

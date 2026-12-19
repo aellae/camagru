@@ -49,7 +49,10 @@ export function parseCookies(req) {
   const jar = {};
   for (const part of (req.headers.cookie || '').split(';')) {
     const i = part.indexOf('=');
-    if (i > 0) jar[part.slice(0, i).trim()] = decodeURIComponent(part.slice(i + 1).trim());
+    if (i <= 0) continue;
+    const value = part.slice(i + 1).trim();
+    // Other apps on the same host may set cookies that are not valid percent-encoding: keep them raw.
+    try { jar[part.slice(0, i).trim()] = decodeURIComponent(value); } catch { jar[part.slice(0, i).trim()] = value; }
   }
   return jar;
 }

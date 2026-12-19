@@ -124,7 +124,7 @@
     frame.classList.toggle('viewfinder__frame--portrait', portrait);
     form.dataset.orientation = portrait ? 'portrait' : 'landscape';
     Array.prototype.forEach.call(form.querySelectorAll('.overlay__thumb img'), function (thumb) {
-      thumb.src = '/overlays/' + thumb.dataset.id + (portrait ? '.portrait' : '') + '.png';
+      thumb.src = '/overlays/' + thumb.dataset.id + (portrait ? '.portrait' : '') + '.thumb.png';
     });
     sync();
   }

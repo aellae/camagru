@@ -12,6 +12,7 @@ import { createMailer } from './core/mail.js';
 import { errorPage } from './views/pages.js';
 import { registerRoutes } from './routes.js';
 import { createThrottle } from './core/throttle.js';
+import { createComposer } from './core/composer.js';
 
 const MESSAGES = {
   400: 'Bad request.',
@@ -33,6 +34,7 @@ export function createApp(cfg) {
   const sessions = createSessions(db, cfg);
   const mailer = createMailer({ ...cfg.smtp, from: cfg.mailFrom });
   const throttle = createThrottle();
+  const composer = createComposer();
   const router = new Router();
   registerRoutes(router);
 
@@ -77,7 +79,7 @@ export function createApp(cfg) {
       setSecurityHeaders(res, { https: cfg.baseUrl.startsWith('https:') });
       const url = new URL(req.url, 'http://localhost');
       const { handler, params, pathExists } = router.match(req.method === 'HEAD' ? 'GET' : req.method, url.pathname);
-      ctx = { req, res, url, params, db, cfg, sessions, mailer, overlays, throttle, session: null, user: null, form: null, files: {} };
+      ctx = { req, res, url, params, db, cfg, sessions, mailer, overlays, throttle, composer, session: null, user: null, form: null, files: {} };
 
       // Who is asking? Needed by every page (the header shows the signed-in user), even error pages.
       const identify = () => {
@@ -110,6 +112,6 @@ export function createApp(cfg) {
 
   return {
     server, router, db, sessions, mailer,
-    close: () => new Promise((resolve) => server.close(() => { db.close(); resolve(); })),
+    close: () => new Promise((resolve) => server.close(() => { db.close(); composer.close().then(() => resolve()); })),
   };
 }
