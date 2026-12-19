@@ -791,3 +791,23 @@ body { background: #5e5039; background-image: none; }
 .letter__delete button { min-height: 0; min-width: 0; padding: 0; font: italic 13px var(--body); font-variant: small-caps; letter-spacing: .06em; text-decoration: none; color: var(--red); }
 .letter__delete button::before { content: "\00b7\00a0"; color: var(--muted); }
 .letter__delete button:hover { color: var(--ink); text-decoration: underline; }
+
+/* ---- Account: two columns, rules instead of dashed boxes, small buttons ---- */
+.account__public { margin: 8px 0 0; font: 13px var(--type); letter-spacing: 1px; text-transform: uppercase; }
+.account__public a { display: inline-block; padding: 2px 0; text-decoration: none; border-bottom: 2px solid var(--ink); }
+.account__public a:hover { color: var(--red); border-color: var(--red); }
+.page--profile .stack { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 40px; align-items: start; margin-top: 8px; }
+.stack__col { display: flex; flex-direction: column; min-width: 0; }
+.page--profile .stack .form { max-width: none; border: 0; border-top: 4px double var(--ink); padding: 14px 0 22px; margin-top: 18px; gap: 14px; }
+.page--profile .form h2 { border-bottom: 0; padding-bottom: 0; }
+.btn--small { align-self: flex-start; min-height: 40px; padding: 0 16px; font-size: 13px; letter-spacing: 1px; }
+.page--profile .btn--primary { outline: 0; }
+.page--profile .notes { margin-top: 22px; }
+.page--profile .notes ul { margin: 0; padding-left: 18px; columns: 2; column-gap: 40px; }
+.page--profile .notes li { break-inside: avoid; margin-bottom: 4px; }
+@media (max-width: 800px) { .page--profile .stack { grid-template-columns: 1fr; } .page--profile .notes ul { columns: 1; } }
+
+/* Password rules: open circle until met, then a bold green tick */
+.rules li::before { content: "\25CB"; }
+.rules li.rules__met::before { content: "\2713"; color: var(--ok); font-weight: 900; }
+.rules li.rules__met { color: var(--ink); font-weight: 700; text-decoration: none; }
