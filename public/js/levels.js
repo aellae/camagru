@@ -4,7 +4,7 @@
   var SIZE = 64;
   var canvas = document.createElement('canvas');
   canvas.width = canvas.height = SIZE;
-  var ctx = canvas.getContext('2d');
+  var ctx = canvas.getContext('2d', { willReadFrequently: true });
   if (!ctx) return;
 
   function measure(img) {
