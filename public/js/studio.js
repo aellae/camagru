@@ -167,10 +167,24 @@
       });
   });
 
-  // Destructive actions ask first (works for server-rendered and newly added photographs).
-  document.addEventListener('submit', function (event) {
-    var message = event.target.dataset && event.target.dataset.confirm;
-    if (message && !window.confirm(message)) event.preventDefault();
+  // Deleting a photograph (server-rendered or newly added): ask first, then remove it from the list without reloading.
+  list.addEventListener('submit', function (event) {
+    var form = event.target;
+    if (form.dataset.confirm && !window.confirm(form.dataset.confirm)) {
+      event.preventDefault();
+      return;
+    }
+    if (!window.ajaxForm) return; // plain form post still works
+    event.preventDefault();
+    window.ajaxForm(form)
+      .then(function () {
+        var item = form.closest('.shot');
+        item.parentNode.removeChild(item);
+        count.textContent = String(list.children.length);
+        empty.hidden = list.children.length > 0;
+        setStatus('Photograph deleted.');
+      })
+      .catch(function (error) { setStatus(error.message); });
   });
 
   window.addEventListener('pagehide', function () {

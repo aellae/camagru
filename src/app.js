@@ -63,9 +63,9 @@ export function createApp(cfg) {
         ctx.files = parsed.files;
       } catch { throw fail(400); }
       token ||= ctx.form._csrf;
-    } else if (!token && /^application\/x-www-form-urlencoded/i.test(type)) {
+    } else if (/^application\/x-www-form-urlencoded/i.test(type)) {
       ctx.form = await readForm(ctx.req, 64 * 1024);
-      token = ctx.form._csrf;
+      token ||= ctx.form._csrf;
     }
     if (!csrfValid(ctx, token)) throw fail(403);
     ctx.form ||= {};

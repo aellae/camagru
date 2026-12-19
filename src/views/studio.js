@@ -16,7 +16,7 @@ const shot = (ctx, photo) => html`<li class="shot">
 </li>`;
 
 export const studioPage = (ctx, { overlays, photos }) => layout({
-  ctx, active: 'studio', title: 'Studio', scripts: ['/js/studio.js'],
+  ctx, active: 'studio', title: 'Studio', scripts: ['/js/ajax.js', '/js/studio.js'],
   body: html`<h1 class="headline">The Studio</h1>
 <p class="deck">Choose an overlay from the catalogue, strike a pose, and the press does the rest. The final photograph is composed on the server.</p>
 <div class="studio" data-csrf="${csrfToken(ctx)}" data-endpoint="/photos">

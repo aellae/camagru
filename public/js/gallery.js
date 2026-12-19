@@ -1,0 +1,132 @@
+// Gallery and photograph pages: likes and comments without reloading.
+(function () {
+  'use strict';
+  if (!window.ajaxForm || !window.fetch) return;
+
+  function plural(n, word) { return n + ' ' + word + (n === 1 ? '' : 's'); }
+
+  // The like button flips between Like and Unlike, and the form points at the opposite action.
+  function showLike(form, state) {
+    var button = form.querySelector('button');
+    button.textContent = state.liked ? 'Unlike' : 'Like';
+    button.classList.toggle('like__btn--on', state.liked);
+    button.setAttribute('aria-pressed', state.liked ? 'true' : 'false');
+    form.action = form.action.replace(/\/(un)?like$/, state.liked ? '/unlike' : '/like');
+    var holder = form.closest('.plate, .print');
+    holder.querySelector('[data-likes]').textContent = plural(state.likes, 'like');
+  }
+
+  function say(el, text) {
+    el.textContent = text;
+    el.hidden = !text;
+  }
+
+  document.addEventListener('submit', function (event) {
+    var form = event.target;
+    if (form.hasAttribute('data-like')) {
+      event.preventDefault();
+      var button = form.querySelector('button');
+      if (button.disabled) return;
+      button.disabled = true;
+      window.ajaxForm(form)
+        .then(function (state) { showLike(form, state); })
+        .catch(function () { form.submit(); }) // anything odd: fall back to the plain form
+        .then(function () { button.disabled = false; });
+    } else if (form.id === 'comment-form') {
+      event.preventDefault();
+      var box = form.elements.body;
+      var msg = document.getElementById('comment-msg');
+      var send = form.querySelector('button[type=submit]');
+      if (send.disabled) return;
+      send.disabled = true;
+      window.ajaxForm(form)
+        .then(function (result) {
+          addLetter(result.comment);
+          document.getElementById('comment-count').textContent = String(result.count);
+          document.getElementById('no-letters').hidden = true;
+          box.value = '';
+          say(msg, 'Your comment has been published.');
+        })
+        .catch(function (error) { say(msg, error.message); })
+        .then(function () { send.disabled = false; });
+    }
+  });
+
+  document.addEventListener('input', function (event) {
+    var msg = document.getElementById('comment-msg');
+    if (msg && event.target.id === 'body') say(msg, '');
+  });
+
+  // Builds the new comment with textContent only, so nothing typed can become markup.
+  function addLetter(c) {
+    var li = document.createElement('li');
+    li.className = 'letter';
+    var body = document.createElement('p');
+    body.className = 'letter__body';
+    body.textContent = c.body;
+    var by = document.createElement('p');
+    by.className = 'letter__by';
+    var name = document.createElement('strong');
+    name.textContent = c.username;
+    var time = document.createElement('time');
+    time.dateTime = c.createdAt;
+    time.textContent = c.when;
+    by.appendChild(document.createTextNode('— '));
+    by.appendChild(name);
+    by.appendChild(document.createTextNode(', '));
+    by.appendChild(time);
+    li.appendChild(body);
+    li.appendChild(by);
+    document.getElementById('letters').appendChild(li);
+  }
+
+  // Infinite scroll: when the end of the list comes into view, fetch the next page of cards.
+  // The numbered links stay in the page for browsers without IntersectionObserver or without scripts.
+  var plates = document.getElementById('plates');
+  var pager = document.getElementById('pager');
+  var status = document.getElementById('scroll-status');
+  if (plates && 'IntersectionObserver' in window && plates.dataset.next) {
+    var next = Number(plates.dataset.next);
+    var loading = false;
+    var sentinel = document.createElement('div');
+    sentinel.setAttribute('aria-hidden', 'true');
+    plates.parentNode.insertBefore(sentinel, status);
+    if (pager) pager.hidden = true;
+
+    var finish = function (text) {
+      observer.disconnect();
+      sentinel.remove();
+      say(status, text);
+    };
+
+    var more = function () {
+      if (loading || !next) return;
+      loading = true;
+      say(status, 'Fetching older editions\u2026');
+      fetch('/?page=' + next, { headers: { Accept: 'application/json' }, credentials: 'same-origin' })
+        .then(function (response) {
+          if (!response.ok) throw new Error('failed');
+          return response.json();
+        })
+        .then(function (page) {
+          var shelf = document.createElement('template');
+          shelf.innerHTML = page.html; // markup produced and escaped by our own server
+          plates.appendChild(shelf.content);
+          next = page.next;
+          loading = false;
+          if (!next) finish('That is every photograph on file.');
+          else say(status, '');
+        })
+        .catch(function () {
+          // Could not load: bring back the numbered links so nothing is lost.
+          if (pager) pager.hidden = false;
+          finish('');
+        });
+    };
+
+    var observer = new IntersectionObserver(function (entries) {
+      if (entries.some(function (e) { return e.isIntersecting; })) more();
+    }, { rootMargin: '300px' });
+    observer.observe(sentinel);
+  }
+})();

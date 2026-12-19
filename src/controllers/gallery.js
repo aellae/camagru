@@ -1,8 +1,8 @@
-import { sendHtml, redirect } from '../core/http.js';
+import { sendHtml, sendJson, redirect, wantsJson } from '../core/http.js';
 import * as gallery from '../models/gallery.js';
 import * as mails from '../views/mails.js';
 import { guard } from '../core/throttle.js';
-import { galleryPage, photoPage } from '../views/gallery.js';
+import { galleryPage, photoPage, cardsOnly, when } from '../views/gallery.js';
 
 const notFound = () => Object.assign(new Error('Not found'), { status: 404 });
 const ID = /^[1-9]\d{0,11}$/;
@@ -29,7 +29,10 @@ export function home(ctx) {
   const pages = Math.max(1, Math.ceil(total / gallery.PER_PAGE));
   // A page that no longer exists (photos were deleted since the link was made) goes to the last one.
   if (number > pages) return redirect(ctx.res, pages === 1 ? '/' : `/?page=${pages}`);
-  sendHtml(ctx.res, 200, galleryPage(ctx, { photos: gallery.page(ctx.db, ctx.user?.id, number), number, pages, total }));
+  const photos = gallery.page(ctx.db, ctx.user?.id, number);
+  // Infinite scroll asks for JSON: the next batch of cards, as the server renders (and escapes) them.
+  if (wantsJson(ctx.req)) return sendJson(ctx.res, 200, { html: cardsOnly(ctx, photos, number), next: number < pages ? number + 1 : null });
+  sendHtml(ctx.res, 200, galleryPage(ctx, { photos, number, pages, total }));
 }
 
 export function photo(ctx) {
@@ -41,6 +44,7 @@ export function photo(ctx) {
 // Likes and comments are for signed-in users. Anyone else is sent to sign in.
 function needMember(ctx) {
   if (ctx.user) return false;
+  if (wantsJson(ctx.req)) { sendJson(ctx.res, 401, { error: 'Please sign in to like or comment.' }); return true; }
   ctx.sessions.setFlash(ctx, { kind: 'error', text: 'Please sign in to like or comment.' });
   redirect(ctx.res, '/login');
   return true;
@@ -52,10 +56,23 @@ const existing = (ctx) => {
   return id;
 };
 
+const likeState = (ctx, id) => {
+  const row = gallery.find(ctx.db, ctx.user.id, id);
+  return { liked: Boolean(row.liked), likes: row.likes };
+};
+
+// A rejected comment: JSON for fetch(), flash message and redirect for plain forms.
+function refuse(ctx, id, message) {
+  if (wantsJson(ctx.req)) return sendJson(ctx.res, 400, { error: message });
+  ctx.sessions.setFlash(ctx, { kind: 'error', text: message });
+  redirect(ctx.res, `/gallery/${id}#comments`);
+}
+
 export function like(ctx) {
   if (needMember(ctx)) return;
   const id = existing(ctx);
   gallery.like(ctx.db, ctx.user.id, id);
+  if (wantsJson(ctx.req)) return sendJson(ctx.res, 200, likeState(ctx, id));
   redirect(ctx.res, backTo(ctx, id));
 }
 
@@ -63,6 +80,7 @@ export function unlike(ctx) {
   if (needMember(ctx)) return;
   const id = existing(ctx);
   gallery.unlike(ctx.db, ctx.user.id, id);
+  if (wantsJson(ctx.req)) return sendJson(ctx.res, 200, likeState(ctx, id));
   redirect(ctx.res, backTo(ctx, id));
 }
 
@@ -70,17 +88,11 @@ export async function comment(ctx) {
   if (needMember(ctx)) return;
   const id = existing(ctx);
   const body = String(ctx.form.body ?? '').replace(/\r\n?/g, '\n').trim();
-  if (!body) {
-    ctx.sessions.setFlash(ctx, { kind: 'error', text: 'Write something before you send your comment.' });
-    return redirect(ctx.res, `/gallery/${id}#comments`);
-  }
-  if ([...body].length > MAX_COMMENT) {
-    ctx.sessions.setFlash(ctx, { kind: 'error', text: `Comments are limited to ${MAX_COMMENT} characters.` });
-    return redirect(ctx.res, `/gallery/${id}#comments`);
-  }
+  if (!body) return refuse(ctx, id, 'Write something before you send your comment.');
+  if ([...body].length > MAX_COMMENT) return refuse(ctx, id, `Comments are limited to ${MAX_COMMENT} characters.`);
   guard(ctx, `comment:${ctx.user.id}`, 30);
   ctx.throttle.add(`comment:${ctx.user.id}`, 10 * 60_000);
-  gallery.addComment(ctx.db, ctx.user.id, id, body);
+  const commentId = gallery.addComment(ctx.db, ctx.user.id, id, body);
 
   // Tell the photographer, unless they switched it off or wrote the comment themselves.
   const author = gallery.authorOf(ctx.db, id);
@@ -91,6 +103,11 @@ export async function comment(ctx) {
         ...mails.newCommentMail({ username: author.username, commenter: ctx.user.username, body, url: `${ctx.cfg.baseUrl}/gallery/${id}#comments` }),
       });
     } catch { /* the comment is saved; delivery is best effort */ }
+  }
+  if (wantsJson(ctx.req)) {
+    const saved = gallery.commentsFor(ctx.db, id);
+    const mine = saved.find((c) => c.id === commentId);
+    return sendJson(ctx.res, 201, { comment: { id: mine.id, username: mine.username, body: mine.body, createdAt: mine.created_at, when: when(mine.created_at) }, count: saved.length });
   }
   ctx.sessions.setFlash(ctx, { kind: 'ok', text: 'Your comment has been published.' });
   redirect(ctx.res, `/gallery/${id}#comments`);

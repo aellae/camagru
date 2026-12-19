@@ -96,8 +96,8 @@ A bonus counts only if it is useful, fully functional, technically sound and coh
 
 ### Tier 1: from the subject, best value for effort
 - [x] **Live overlay preview on the webcam** (done early in Phase 3). Position the overlay PNG over the `<video>` with CSS using the same coordinates the server will use, so the preview matches the final image
-- [ ] **AJAXify** (easy to medium). Likes, comments, delete and capture via `fetch` with no page reload. Write one small helper for form submit + DOM update. Keep CSRF tokens in every request, escape on the server, and keep the pages working without JS
-- [ ] **Infinite scroll** in the gallery (easy to medium). `IntersectionObserver` + a paginated JSON endpoint. Keep the paginated links as the fallback
+- [x] **AJAXify** (done: like, unlike, comment, delete via `fetch`; plain forms remain the fallback) (easy to medium). Likes, comments, delete and capture via `fetch` with no page reload. Write one small helper for form submit + DOM update. Keep CSRF tokens in every request, escape on the server, and keep the pages working without JS
+- [x] **Infinite scroll** in the gallery (done: JSON page of server-escaped cards, numbered links as fallback) (easy to medium). `IntersectionObserver` + a paginated JSON endpoint. Keep the paginated links as the fallback
 - [ ] **Social sharing** (easy). Plain share URLs (X, Facebook, WhatsApp), no third-party scripts. Add Open Graph meta tags so shared links show the photo
 
 ### Tier 2: stand-out extras that fit the newspaper theme

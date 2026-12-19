@@ -169,3 +169,6 @@ a:hover { color: var(--ink); }
 .letter__body { margin: 0 0 4px; white-space: pre-wrap; overflow-wrap: anywhere; }
 .letter__by { margin: 0; font: 13px var(--type); color: var(--muted); }
 .field textarea { font: inherit; padding: 8px; border: 1.5px solid var(--ink); background: #fffaf0; color: var(--ink); resize: vertical; }
+.ajax-msg { margin: 0; font: 14px var(--type); color: var(--muted); }
+.scroll-end { text-align: center; font: 14px var(--type); color: var(--muted); margin: 20px 0; }
+[hidden] { display: none !important; }

@@ -118,7 +118,7 @@ test('comments: validated, escaped, members only, newest at the bottom', async (
   const text = (await anon.request(page)).text;
   assert.doesNotMatch(text, /<script>alert/);
   assert.match(text, /&lt;script&gt;alert\(1\)&lt;\/script&gt; &amp; &quot;quotes&quot;/);
-  assert.match(text, /Letters to the Editor \(2\)/);
+  assert.match(text, /Letters to the Editor \(<span id="comment-count">2<\/span>\)/);
   assert.match((await anon.request('/')).text, /2 comments/);
   await app.stop();
 });
@@ -171,5 +171,74 @@ test('deleting a photo removes its likes and comments', async () => {
   assert.equal(app.db.get('SELECT COUNT(*) AS n FROM likes').n, 0);
   assert.equal(app.db.get('SELECT COUNT(*) AS n FROM comments').n, 0);
   assert.equal((await b.request(`/gallery/${id}`)).status, 404);
+  await app.stop();
+});
+
+const json = (b, path, token, form = {}) => b.request(path, { method: 'POST', headers: { accept: 'application/json', 'x-csrf-token': token }, form });
+
+test('AJAX: like, unlike and comment answer JSON; anonymous gets a JSON 401; errors are JSON', async () => {
+  const app = await startAccountApp();
+  const a = await member(app, 'mira_k');
+  const b = await member(app, 'omar_z');
+  const [id] = seed(app, 'mira_k', 1);
+  const tb = csrfFrom((await b.request(`/gallery/${id}`)).text);
+
+  let res = await json(b, `/gallery/${id}/like`, tb);
+  assert.equal(res.status, 200);
+  assert.deepEqual(JSON.parse(res.text), { liked: true, likes: 1 });
+  res = await json(a, `/gallery/${id}/like`, csrfFrom((await a.request('/')).text));
+  assert.deepEqual(JSON.parse(res.text), { liked: true, likes: 2 });
+  res = await json(b, `/gallery/${id}/unlike`, tb);
+  assert.deepEqual(JSON.parse(res.text), { liked: false, likes: 1 });
+
+  res = await json(b, `/gallery/${id}/comments`, tb, { body: '<b>hi</b>' });
+  assert.equal(res.status, 201);
+  const made = JSON.parse(res.text);
+  assert.equal(made.comment.body, '<b>hi</b>', 'raw text in JSON; the client uses textContent');
+  assert.equal(made.comment.username, 'omar_z');
+  assert.equal(made.count, 1);
+  res = await json(b, `/gallery/${id}/comments`, tb, { body: '  ' });
+  assert.equal(res.status, 400);
+  assert.ok(JSON.parse(res.text).error);
+
+  const anon = app.browser();
+  const t = csrfFrom((await anon.request('/login')).text);
+  res = await json(anon, `/gallery/${id}/like`, t);
+  assert.equal(res.status, 401);
+  assert.ok(JSON.parse(res.text).error);
+  await app.stop();
+});
+
+test('gallery and photo pages load the AJAX scripts and keep working forms underneath', async () => {
+  const app = await startAccountApp();
+  await member(app, 'mira_k');
+  const [id] = seed(app, 'mira_k', 1);
+  const page = (await app.browser().request(`/gallery/${id}`)).text;
+  assert.match(page, /src="\/js\/ajax\.js"/);
+  assert.match(page, /src="\/js\/gallery\.js"/);
+  const b = await member(app, 'omar_z');
+  assert.match((await b.request(`/gallery/${id}`)).text, /<form class="form" id="comment-form" action="\/gallery\/\d+\/comments" method="post">/);
+  await app.stop();
+});
+
+test('infinite scroll: JSON page of escaped cards plus the next page number; links stay as fallback', async () => {
+  const app = await startAccountApp();
+  await member(app, 'mira_k');
+  seed(app, 'mira_k', PER_PAGE * 2 + 1);
+  const anon = app.browser();
+  const ask = (n) => anon.request(`/?page=${n}`, { headers: { accept: 'application/json' } });
+  const one = JSON.parse((await ask(1)).text);
+  assert.equal(one.next, 2);
+  assert.equal((one.html.match(/<article class="plate"/g) || []).length, PER_PAGE);
+  assert.doesNotMatch(one.html, /<html|<body/);
+  assert.equal(JSON.parse((await ask(2)).text).next, 3);
+  const last = JSON.parse((await ask(3)).text);
+  assert.equal(last.next, null);
+  assert.equal((last.html.match(/<article class="plate"/g) || []).length, 1);
+  const page = (await anon.request('/')).text;
+  assert.match(page, /id="plates" data-next="2"/);
+  assert.match(page, /id="pager"/, 'numbered links still rendered');
+  assert.match(page, /rel="next"/);
+  assert.equal((await ask(0)).status, 404);
   await app.stop();
 });

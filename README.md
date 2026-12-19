@@ -87,4 +87,9 @@ test/                node:test suites
 
 ## Bonus
 
-Done: live overlay preview on the webcam feed. The remaining ideas are in `ROADMAP.md`, Phase 7.
+Done:
+- **Live overlay preview** on the webcam feed.
+- **AJAX:** like, unlike, comment and delete update the page without reloading (`public/js/ajax.js`, `gallery.js`, `studio.js`). Every action is still a normal form, so the site works without JavaScript.
+- **Infinite scroll** in the gallery, with the numbered page links as the fallback.
+
+Ideas not done are in `ROADMAP.md`, Phase 7.
