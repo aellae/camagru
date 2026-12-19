@@ -153,3 +153,29 @@ test('comments: posting, then deleting inline clears the old message', async ({ 
   await expect(letter).toHaveCount(0);
   await expect(page.locator('#comment-msg')).toBeHidden();
 });
+
+test('filming a newsreel: the camera rolls, then the clip lands in the sidebar and loops in the gallery', async ({ page }) => {
+  await page.goto('/studio');
+  const before = await page.locator('#shots .shot').count();
+  await pick(page, 'Spectacles');
+  await page.locator('label.process__option', { hasText: 'Newsreel' }).click();
+  const capture = page.locator('#capture');
+  await expect(capture).toHaveText('Film newsreel');
+  await expect(page.locator('#shutter-notice')).toContainText('newsreel');
+  await capture.click();
+
+  await expect(page.locator('#recording')).toBeVisible();
+  await expect(capture).toBeDisabled();
+  await expect(page.locator('input[name="orientation"]').first()).toBeDisabled(); // the shape is locked while filming
+  await expect(page.locator('#result')).toBeVisible({ timeout: 15_000 });
+  await expect(page.locator('#recording')).toBeHidden();
+  await expect(page.locator('#shots .shot')).toHaveCount(before + 1);
+  await expect(page.locator('#shots .shot').first().locator('.reel')).toHaveText('Newsreel');
+  await expect(page.locator('#shots .shot').first().locator('picture source')).toHaveAttribute('srcset', /\.still\.png$/);
+
+  await page.getByRole('link', { name: 'View in the gallery' }).click();
+  await expect(page.locator('.kicker').first()).toContainText('Newsreel No.');
+  const img = page.locator('.print__img img');
+  await expect(img).toHaveJSProperty('complete', true);
+  expect(await img.evaluate((el) => el.naturalWidth)).toBe(320);
+});

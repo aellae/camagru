@@ -1,6 +1,6 @@
 # Camagru
 
-Web app for taking webcam photos, adding overlays on the server, and sharing them in a public gallery with likes and comments. Built with **Node.js built-in modules only (zero npm dependencies)** and vanilla HTML, CSS and JavaScript, styled as an old Victorian newspaper, *The Camagru Pictorial Advertiser*.
+Web app for taking webcam photos and short looping clips ("newsreels"), adding overlays on the server, and sharing them in a public gallery with likes and comments. Built with **Node.js built-in modules only (zero npm dependencies)** and vanilla HTML, CSS and JavaScript, styled as an old Victorian newspaper, *The Camagru Pictorial Advertiser*.
 
 ## Run (one command)
 
@@ -34,7 +34,7 @@ Without Docker (Node 22.13+): `cp .env.example .env`, set `SMTP_HOST=localhost`,
 ## Tests
 
 ```sh
-npm test   # node:test, no dependencies, 168 tests
+npm test   # node:test, no dependencies, 182 tests
 ```
 
 Covers HTML escaping, routing, schema, sessions and CSRF, SMTP, accounts, the PNG decoder and encoder (all color types and depths, interlacing, hostile files), the image pipeline, uploads, gallery, likes, comments, and a security suite (SQL injection, traversal, throttling, headers, authorization).
@@ -73,7 +73,7 @@ test/                node:test suites
 - Passwords: scrypt with a random salt per user. Tokens (email confirmation, reset, session) are random, expire, and are stored only as hashes.
 - Every SQL value is a bound parameter. Every template value is HTML-escaped by default.
 - Every POST needs the session's CSRF token and a matching `Origin`. Cookies are HttpOnly and SameSite=Lax.
-- Uploads are decoded by our own strict PNG reader and re-encoded, so nothing the user sent is ever stored or served as is. Size, dimension and decompression limits apply. A user can only delete their own photos.
+- Uploads are decoded by our own strict PNG reader and re-encoded, so nothing the user sent is ever stored or served as is. Newsreels arrive the same way, as one PNG "film strip" of up to 16 frames; the server slices it, composes every frame and writes the animated PNG itself. Size, dimension and decompression limits apply. A user can only delete their own photos.
 - Login, password prompts, reset emails, signup, comments and photo creation are rate limited (in memory, `src/core/throttle.js`).
 - CSP, `nosniff`, frame denial, referrer and cross-origin policies on every response. Secrets live only in `.env` or the data volume, never in git or the image.
 

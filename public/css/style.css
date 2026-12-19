@@ -856,3 +856,16 @@ body { background: #5e5039; background-image: none; }
 .viewfinder__frame--portrait { aspect-ratio: 3 / 4; max-width: 420px; width: 100%; margin: 0 auto; }
 #studio-form[data-orientation="portrait"] .overlay__thumb { aspect-ratio: 3 / 4; }
 .shot img, .result img, .print img { aspect-ratio: auto; }
+
+/* Newsreels: looping clips (animated PNG). <picture> adds no box, so every rule for the photo's img still applies. */
+.media { display: contents; }
+.shot { position: relative; }
+.reel { position: absolute; left: 8px; top: 8px; z-index: 2; padding: 1px 7px; background: var(--paper); border: 1px solid var(--ink); color: var(--ink); font: 400 11px/1.4 var(--label); letter-spacing: .14em; text-transform: uppercase; pointer-events: none; }
+.shot .reel { left: 4px; top: 4px; font-size: 10px; }
+.medium { margin: 0 0 6px; }
+.viewfinder__rec { position: absolute; left: 10px; top: 10px; z-index: 3; margin: 0; display: flex; align-items: center; gap: 6px; padding: 2px 10px; background: rgba(20, 14, 10, .78); color: #fff; font: 400 13px/1.6 var(--label); letter-spacing: .12em; text-transform: uppercase; pointer-events: none; }
+.viewfinder__dot { width: 10px; height: 10px; border-radius: 50%; background: var(--stamp, #8f2a18); animation: rec-blink 1s steps(2, start) infinite; }
+.viewfinder__reel { position: absolute; left: 0; right: 0; bottom: 0; z-index: 3; height: 6px; background: rgba(20, 14, 10, .35); pointer-events: none; }
+.viewfinder__reel span { display: block; height: 100%; width: 0; background: var(--paper); transition: width .12s linear; }
+@keyframes rec-blink { to { visibility: hidden; } }
+@media (prefers-reduced-motion: reduce) { .viewfinder__dot { animation: none; } .viewfinder__reel span { transition: none; } }

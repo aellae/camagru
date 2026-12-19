@@ -1,13 +1,16 @@
-// Runs composePhoto off the request thread. One job at a time; see composer.js.
+// Runs composePhoto or composeClip off the request thread. One job at a time; see composer.js.
 import { parentPort } from 'node:worker_threads';
-import { composePhoto } from './image.js';
+import { composePhoto, composeClip } from './image.js';
 import { PngError } from './png.js';
 
-parentPort.on('message', ({ id, pngBytes, overlay, placement, filter, orientation }) => {
+const buf = (view) => Buffer.from(view.buffer, view.byteOffset, view.byteLength);
+
+parentPort.on('message', ({ id, pngBytes, frames, overlay, placement, filter, orientation }) => {
   try {
-    const png = composePhoto(Buffer.from(pngBytes.buffer, pngBytes.byteOffset, pngBytes.byteLength),
-      overlay && { ...overlay, data: Buffer.from(overlay.data.buffer, overlay.data.byteOffset, overlay.data.byteLength) },
-      placement, filter, orientation);
+    const layer = overlay && { ...overlay, data: buf(overlay.data) };
+    const png = frames === undefined
+      ? composePhoto(buf(pngBytes), layer, placement, filter, orientation)
+      : composeClip(buf(pngBytes), frames, layer, placement, filter, orientation);
     parentPort.postMessage({ id, png });
   } catch (err) {
     parentPort.postMessage({ id, error: { message: err.message, png: err instanceof PngError } });

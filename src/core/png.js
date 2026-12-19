@@ -257,24 +257,77 @@ function filterRows(pixels, width, height, channels) {
   return out;
 }
 
-// Encodes 8-bit RGBA pixels. With alpha: false the output is plain RGB (smaller) and alpha is dropped.
-export function encodePng({ width, height, data }, { alpha = true } = {}) {
-  if (data.length !== width * height * 4) throw new PngError('Pixel data does not match the image size.');
-  const channels = alpha ? 4 : 3;
-  let pixels = data;
-  if (!alpha) {
-    pixels = new Uint8Array(width * height * 3);
-    for (let i = 0, j = 0; i < data.length; i += 4, j += 3) { pixels[j] = data[i]; pixels[j + 1] = data[i + 1]; pixels[j + 2] = data[i + 2]; }
-  }
+function headerOf(width, height, alpha) {
   const header = Buffer.alloc(13);
   header.writeUInt32BE(width, 0);
   header.writeUInt32BE(height, 4);
   header[8] = 8;
   header[9] = alpha ? 6 : 2;
+  return chunk('IHDR', header);
+}
+
+// Filtered and deflated scanlines of one 8-bit RGBA image, as RGBA or, with alpha: false, RGB.
+function compress({ width, height, data }, alpha) {
+  if (data.length !== width * height * 4) throw new PngError('Pixel data does not match the image size.');
+  let pixels = data;
+  if (!alpha) {
+    pixels = new Uint8Array(width * height * 3);
+    for (let i = 0, j = 0; i < data.length; i += 4, j += 3) { pixels[j] = data[i]; pixels[j + 1] = data[i + 1]; pixels[j + 2] = data[i + 2]; }
+  }
+  return deflateSync(filterRows(pixels, width, height, alpha ? 4 : 3), { level: 6 });
+}
+
+// Encodes 8-bit RGBA pixels. With alpha: false the output is plain RGB (smaller) and alpha is dropped.
+export function encodePng(image, { alpha = true } = {}) {
   return Buffer.concat([
     SIGNATURE,
-    chunk('IHDR', header),
-    chunk('IDAT', deflateSync(filterRows(pixels, width, height, channels), { level: 6 })),
+    headerOf(image.width, image.height, alpha),
+    chunk('IDAT', compress(image, alpha)),
     chunk('IEND', Buffer.alloc(0)),
   ]);
+}
+
+// Animated PNG (APNG): a plain PNG whose image is the first frame, plus an acTL chunk (frame count,
+// loops) and, per frame, an fcTL chunk (size, position, delay) followed by its data: IDAT for the
+// first frame, fdAT (a sequence number, then the same bytes an IDAT would hold) for the others.
+// Browsers that do not know APNG show the first frame as a still. Every frame is full size and
+// replaces the previous one, so playback never depends on what was drawn before.
+export function encodeApng(frames, { delayMs = 125, loops = 0, alpha = false } = {}) {
+  if (!frames.length) throw new PngError('An animation needs at least one frame.');
+  const { width, height } = frames[0];
+  if (frames.some((f) => f.width !== width || f.height !== height)) throw new PngError('Every frame must be the same size.');
+  if (!Number.isInteger(delayMs) || delayMs < 1 || delayMs > 65535) throw new PngError('Bad frame delay.');
+  const control = Buffer.alloc(8);
+  control.writeUInt32BE(frames.length, 0);
+  control.writeUInt32BE(loops, 4); // 0 = loop forever
+  const out = [SIGNATURE, headerOf(width, height, alpha), chunk('acTL', control)];
+  let sequence = 0;
+  frames.forEach((frame, i) => {
+    const fc = Buffer.alloc(26);
+    fc.writeUInt32BE(sequence++, 0);
+    fc.writeUInt32BE(width, 4);
+    fc.writeUInt32BE(height, 8);
+    // x and y offsets (8, 12) stay 0
+    fc.writeUInt16BE(delayMs, 20); // delay = delayMs / 1000 seconds
+    fc.writeUInt16BE(1000, 22);
+    // dispose_op (24) and blend_op (25) stay 0: none, source
+    out.push(chunk('fcTL', fc));
+    const data = compress(frame, alpha);
+    if (i === 0) {
+      out.push(chunk('IDAT', data));
+    } else {
+      const seq = Buffer.alloc(4);
+      seq.writeUInt32BE(sequence++);
+      out.push(chunk('fdAT', Buffer.concat([seq, data])));
+    }
+  });
+  out.push(chunk('IEND', Buffer.alloc(0)));
+  return Buffer.concat(out);
+}
+
+// The first frame of an APNG (or any PNG) as a plain still PNG, without decoding the pixels:
+// only IHDR, PLTE, tRNS, IDAT and IEND are kept.
+export function stillPng(buf) {
+  const keep = new Set(['IHDR', 'PLTE', 'tRNS', 'IDAT', 'IEND']);
+  return Buffer.concat([SIGNATURE, ...readChunks(buf).filter((c) => keep.has(c.type)).map((c) => chunk(c.type, c.data))]);
 }

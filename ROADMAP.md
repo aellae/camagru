@@ -108,7 +108,7 @@ A bonus counts only if it is useful, fully functional, technically sound and coh
 - [x] **"Most applauded this week"** front-page slot (done: top 3 by likes given in the last 7 days, first page only) (easy to medium)
 
 ### Tier 3: hard or optional
-- [ ] **Animated GIF** output (hard, Node only). Capture several frames, write your own GIF encoder (LZW) in plain Node. Only attempt with time to spare
+- [x] **Newsreels: animated output** (done as animated PNG rather than GIF). The studio films 16 frames in 2 seconds and sends them stacked in one PNG "film strip". The server slices it, applies levels, overlay and printing process to every frame, and writes an APNG (`encodeApng` in `src/core/png.js`: acTL/fcTL/fdAT on top of the existing encoder, full colour, no palette or LZW needed). Clips loop in a plain `<img>`; `/photos/<name>.still.png` is the first frame, cut without decoding, for `prefers-reduced-motion` and link previews. Upload stays photo-only. A literal GIF encoder could still be added on the same capture flow
 - [ ] **Two-factor sign-in** by emailed code (medium)
 
 ### Quality extras (cheap, evaluators notice them)

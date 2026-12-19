@@ -66,6 +66,19 @@
   var facing = 'user';
   var flip = document.getElementById('flip');
   var busy = false;
+  // Newsreels: CLIP_FRAMES frames, one every CLIP_DELAY ms, at half the photograph's size.
+  var CLIP_FRAMES = Number(root.dataset.clipFrames) || 16;
+  var CLIP_DELAY = Number(root.dataset.clipDelay) || 125;
+  var recording = false;
+  var recordingBadge = document.getElementById('recording');
+  var recordingLeft = document.getElementById('recording-left');
+  var reelProgress = document.getElementById('reel-progress');
+  var notice = document.getElementById('shutter-notice');
+
+  function filming() {
+    var picked = form.querySelector('input[name="medium"]:checked');
+    return !!picked && picked.value === 'clip';
+  }
 
   function selectedOverlay() {
     var picked = form.querySelector('input[name="overlay"]:checked');
@@ -95,9 +108,13 @@
     video.hidden = picked;
     uploadPreview.hidden = !picked;
     uploadClear.hidden = !picked;
-    capture.textContent = busy ? 'Developing\u2026' : 'Take photo';
+    var clip = filming();
+    capture.textContent = busy ? 'Developing\u2026' : recording ? 'Filming\u2026' : clip ? 'Film newsreel' : 'Take photo';
     capture.title = overlay ? '' : 'Choose an overlay first';
-    capture.disabled = !overlay || !stream || picked || busy || counting;
+    capture.disabled = !overlay || !stream || picked || busy || counting || recording;
+    if (notice) notice.textContent = clip ? 'Your newsreel (2 seconds, no sound) will be published in the public gallery.' : 'Your photograph will be published in the public gallery.';
+    flip.disabled = recording;
+    Array.prototype.forEach.call(form.querySelectorAll('input[name="orientation"], input[name="medium"]'), function (input) { input.disabled = recording || busy; });
     uploadSend.disabled = !overlay || !picked || busy;
     if (overlay && !hintShown && !dragHint.dataset.done) {
       hintShown = true;
@@ -105,9 +122,11 @@
       setTimeout(function () { dragHint.hidden = true; dragHint.dataset.done = '1'; }, 5000);
     }
     if (busy) hint.textContent = 'Developing\u2026';
+    else if (recording) hint.textContent = 'Keep moving: the camera is rolling.';
     else if (counting) hint.textContent = 'Hold still\u2026';
     else if (!overlay) hint.textContent = 'Choose an overlay to begin.';
     else if (picked) hint.textContent = 'Place the overlay, then press Upload below.';
+    else if (clip && stream) hint.textContent = 'Ready to roll: two seconds of film.';
     else if (cameraFailed) hint.textContent = 'No camera. Upload a picture instead, further down.';
     else if (!stream) hint.textContent = 'Waiting for the camera\u2026';
     else hint.textContent = 'Ready when you are.';
@@ -132,6 +151,7 @@
   form.addEventListener('change', function (event) {
     if (event.target.name === 'overlay') sync();
     if (event.target.name === 'orientation') applyOrientation();
+    if (event.target.name === 'medium') sync();
   });
 
   function startCamera() {
@@ -184,7 +204,7 @@
   }
 
   flip.addEventListener('click', function () {
-    if (busy || counting) return;
+    if (busy || counting || recording) return;
     facing = facing === 'user' ? 'environment' : 'user';
     if (stream) stream.getTracks().forEach(function (track) { track.stop(); });
     stream = null;
@@ -310,26 +330,66 @@
     applyPlace();
   });
 
-  // Draws the current video frame, mirrored like the preview and cropped to the chosen shape like the server does.
-  function snapshot() {
+  // Draws the current video frame into a w x h box at y = top, mirrored like the preview and
+  // cropped to the chosen shape like the server does.
+  function drawFrame(context, w, h, top) {
     var vw = video.videoWidth;
     var vh = video.videoHeight;
     var sw = vw;
-    var sh = (vw * HEIGHT) / WIDTH;
+    var sh = (vw * h) / w;
     if (sh > vh) {
       sh = vh;
-      sw = (vh * WIDTH) / HEIGHT;
+      sw = (vh * w) / h;
     }
-    var context = canvas.getContext('2d');
     context.save();
     if (facing === 'user') {
-      context.translate(WIDTH, 0);
+      context.translate(w, 0);
       context.scale(-1, 1);
     }
-    context.drawImage(video, (vw - sw) / 2, (vh - sh) / 2, sw, sh, 0, 0, WIDTH, HEIGHT);
+    context.drawImage(video, (vw - sw) / 2, (vh - sh) / 2, sw, sh, 0, top, w, h);
     context.restore();
+  }
+
+  function snapshot() {
+    drawFrame(canvas.getContext('2d'), WIDTH, HEIGHT, 0);
     return new Promise(function (resolve) {
       toBlobPng(canvas, resolve);
+    });
+  }
+
+  // Films a newsreel: CLIP_FRAMES frames stacked top to bottom in one "film strip" PNG, which the
+  // server slices back into frames, composes one by one and turns into an animated PNG.
+  function film() {
+    var w = WIDTH / 2;
+    var h = HEIGHT / 2;
+    var strip = document.createElement('canvas');
+    strip.width = w;
+    strip.height = h * CLIP_FRAMES;
+    var context = strip.getContext('2d');
+    var taken = 0;
+    var bar = reelProgress.firstChild;
+    recording = true;
+    recordingBadge.hidden = false;
+    reelProgress.hidden = false;
+    bar.style.width = '0';
+    sync();
+    return new Promise(function (resolve) {
+      function next() {
+        if (!stream) { resolve(null); return; } // the camera went away mid-take
+        drawFrame(context, w, h, taken * h);
+        taken += 1;
+        bar.style.width = (taken / CLIP_FRAMES) * 100 + '%';
+        recordingLeft.textContent = Math.max(0, Math.ceil(((CLIP_FRAMES - taken) * CLIP_DELAY) / 1000)) + ' s';
+        if (taken < CLIP_FRAMES) { setTimeout(next, CLIP_DELAY); return; }
+        toBlobPng(strip, resolve);
+      }
+      next();
+    }).then(function (blob) {
+      recording = false;
+      recordingBadge.hidden = true;
+      reelProgress.hidden = true;
+      sync();
+      return blob;
     });
   }
 
@@ -337,16 +397,30 @@
     var item = document.createElement('li');
     item.className = 'shot';
 
+    var clip = photo.kind === 'clip';
+    var noun = clip ? 'newsreel' : 'photograph';
     var img = document.createElement('img');
     img.src = photo.url;
     img.width = 160;
     img.height = 120;
-    if (photo.headline) {
-      img.alt = photo.headline + ', your photograph';
-      img.title = photo.headline;
-    }
     var date = new Date(photo.createdAt).toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'UTC' }) + ' UTC';
-    img.alt = 'Your photograph from ' + date;
+    img.alt = photo.headline ? photo.headline + ', your ' + noun : 'Your ' + noun + ' from ' + date;
+    if (photo.headline) img.title = photo.headline;
+    var media = img;
+    var reel = null;
+    if (clip) { // same markup as the server's: the first frame for readers who prefer less motion
+      media = document.createElement('picture');
+      media.className = 'media';
+      var still = document.createElement('source');
+      still.media = '(prefers-reduced-motion: reduce)';
+      still.srcset = photo.stillUrl;
+      media.appendChild(still);
+      media.appendChild(img);
+      reel = document.createElement('span');
+      reel.className = 'reel';
+      reel.setAttribute('aria-hidden', 'true');
+      reel.textContent = 'Newsreel';
+    }
 
     var bar = document.createElement('div');
     bar.className = 'shot__bar';
@@ -358,7 +432,7 @@
     var del = document.createElement('form');
     del.action = photo.deleteUrl;
     del.method = 'post';
-    del.dataset.confirm = 'Delete this photograph for good?';
+    del.dataset.confirm = 'Delete this ' + noun + ' for good?';
     var token = document.createElement('input');
     token.type = 'hidden';
     token.name = '_csrf';
@@ -372,7 +446,8 @@
 
     bar.appendChild(time);
     bar.appendChild(del);
-    item.appendChild(img);
+    item.appendChild(media);
+    if (reel) item.appendChild(reel);
     item.appendChild(bar);
     item.classList.add('shot--new');
     list.insertBefore(item, list.firstChild);
@@ -395,13 +470,15 @@
   }
 
   // Sends one picture (a webcam frame or the chosen file) to the press and shows the outcome.
-  function send(blob, name) {
+  function send(blob, name, frames) {
     if (busy) return;
     busy = true;
     showUploadError('');
     sync();
-    setStatus('Developing your photograph\u2026');
+    setStatus(frames ? 'Developing your newsreel, frame by frame\u2026' : 'Developing your photograph\u2026');
     var data = new FormData();
+    data.append('kind', frames ? 'clip' : 'photo');
+    if (frames) data.append('frames', String(frames));
     data.append('overlay', selectedOverlay() ? selectedOverlay().value : '');
     data.append('orientation', portrait ? 'portrait' : 'landscape');
     data.append('headline', headlineInput.value);
@@ -444,7 +521,14 @@
   }
 
   function shoot() {
-    if (!stream || busy) return;
+    if (!stream || busy || recording) return;
+    if (filming()) {
+      film().then(function (blob) {
+        if (blob) send(blob, 'newsreel.png', CLIP_FRAMES);
+        else setStatus('The camera stopped while filming. Please try again.');
+      });
+      return;
+    }
     if (!reducedMotion()) {
       flash.classList.remove('viewfinder__flash--go');
       void flash.offsetWidth; // restart the animation
@@ -454,7 +538,7 @@
   }
 
   capture.addEventListener('click', function () {
-    if (!stream || busy || counting) return;
+    if (!stream || busy || counting || recording) return;
     result.hidden = true;
     setStatus('');
     if (!timer.checked) {

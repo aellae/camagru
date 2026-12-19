@@ -1,4 +1,4 @@
-import { decodePng, encodePng } from './png.js';
+import { decodePng, encodePng, encodeApng, PngError } from './png.js';
 import { applyFilter, autoLevels } from './filters.js';
 
 // Every stored photograph is exactly this size (4:3), whatever was uploaded.
@@ -211,4 +211,37 @@ export function composePhoto(pngBytes, overlay, placement = DEFAULT_PLACEMENT, f
   if (overlay) overlayOver(photo, placeOverlay(overlay, placement)); // no overlay: a plain photograph
   applyFilter(photo, filter); // the printing process covers the whole finished picture
   return encodePng(photo, { alpha: false });
+}
+
+// Newsreels: short looping clips, stored as animated PNG at half the photograph's size.
+export const CLIP = Object.freeze({ minFrames: 4, maxFrames: 16, delayMs: 125, scale: 0.5 });
+// The browser sends its frames stacked top to bottom in one PNG (a "film strip"), each frame the
+// full width of the strip. That keeps the upload a single file through the same strict decoder.
+const STRIP_LIMITS = { maxDimension: 640 * CLIP.maxFrames, maxPixels: 640 * 480 * CLIP.maxFrames };
+
+// Film strip PNG in, animated PNG out. Every frame gets the same treatment as a photograph:
+// crop, resize, levels, overlay at the same placement, printing process.
+export function composeClip(stripBytes, frameCount, overlay, placement = DEFAULT_PLACEMENT, filter = 'none', orientation = 'landscape') {
+  if (!Number.isInteger(frameCount) || frameCount < CLIP.minFrames || frameCount > CLIP.maxFrames) {
+    throw new PngError(`A clip has ${CLIP.minFrames} to ${CLIP.maxFrames} frames.`);
+  }
+  const strip = decodePng(stripBytes, STRIP_LIMITS);
+  if (strip.height % frameCount) throw new PngError('The film strip does not divide into equal frames.');
+  const frameH = strip.height / frameCount;
+  if (strip.width < 16 || frameH < 16) throw new PngError('The clip frames are too small.');
+  flatten(strip.data, [255, 255, 255]);
+  autoLevels(strip); // one mapping for the whole strip, so the brightness does not flicker between frames
+
+  const width = ORIENTATIONS[orientation].width * CLIP.scale;
+  const height = ORIENTATIONS[orientation].height * CLIP.scale;
+  const layer = overlay && resizeRgba(placeOverlay(overlay, placement), width, height); // placed once, reused on every frame
+  const bytesPerFrame = strip.width * frameH * 4;
+  const frames = [];
+  for (let i = 0; i < frameCount; i++) {
+    const source = { width: strip.width, height: frameH, data: strip.data.subarray(i * bytesPerFrame, (i + 1) * bytesPerFrame) };
+    const frame = coverResize(source, width, height);
+    if (layer) overlayOver(frame, layer);
+    frames.push(applyFilter(frame, filter));
+  }
+  return encodeApng(frames, { delayMs: CLIP.delayMs });
 }

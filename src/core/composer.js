@@ -4,7 +4,7 @@ import { PngError } from './png.js';
 
 const WORKER = new URL('./compose-worker.js', import.meta.url);
 
-// A small pool of worker threads for composePhoto, so decoding, resizing and filtering a large
+// A small pool of worker threads for composePhoto and composeClip, so decoding, resizing and filtering a large
 // upload never blocks other requests. Workers start on first use and do not keep the process alive.
 export function createComposer({ size = Math.min(2, availableParallelism()) } = {}) {
   const idle = [];
@@ -43,15 +43,19 @@ export function createComposer({ size = Math.min(2, availableParallelism()) } = 
     }
   }
 
-  // Same arguments as composePhoto; resolves with the finished PNG bytes.
-  function compose(pngBytes, overlay, placement, filter, orientation) {
+  function run(message) {
     return new Promise((resolve, reject) => {
       const id = nextId++;
-      queue.push({ id, resolve, reject, message: { id, pngBytes, overlay, placement, filter, orientation } });
+      queue.push({ id, resolve, reject, message: { id, ...message } });
       pump();
     });
   }
 
+  // Same arguments as composePhoto; resolves with the finished PNG bytes.
+  const compose = (pngBytes, overlay, placement, filter, orientation) => run({ pngBytes, overlay, placement, filter, orientation });
+  // Same arguments as composeClip; resolves with the finished animated PNG bytes.
+  const composeClip = (pngBytes, frames, overlay, placement, filter, orientation) => run({ pngBytes, frames, overlay, placement, filter, orientation });
+
   const close = () => Promise.all([...all].map((w) => w.terminate()));
-  return { compose, close };
+  return { compose, composeClip, close };
 }

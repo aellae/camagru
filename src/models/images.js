@@ -1,5 +1,5 @@
-export const createImage = (db, { userId, filename, headline = null }) =>
-  Number(db.run('INSERT INTO images (user_id, filename, headline) VALUES (?, ?, ?)', userId, filename, headline).lastInsertRowid);
+export const createImage = (db, { userId, filename, headline = null, kind = 'photo' }) =>
+  Number(db.run('INSERT INTO images (user_id, filename, headline, kind) VALUES (?, ?, ?, ?)', userId, filename, headline, kind).lastInsertRowid);
 
 // Only the owner can change a headline. Returns true when a row was updated.
 export const setHeadline = (db, id, userId, headline) =>
@@ -9,7 +9,7 @@ export const findByFilename = (db, filename) => db.get('SELECT * FROM images WHE
 
 // Newest first. Used by the studio sidebar.
 export const listForUser = (db, userId, limit = 100) =>
-  db.all('SELECT id, filename, headline, created_at FROM images WHERE user_id = ? ORDER BY created_at DESC, id DESC LIMIT ?', userId, limit);
+  db.all('SELECT id, filename, headline, kind, created_at FROM images WHERE user_id = ? ORDER BY created_at DESC, id DESC LIMIT ?', userId, limit);
 
 export const countForUser = (db, userId) => db.get('SELECT COUNT(*) AS n FROM images WHERE user_id = ?', userId).n;
 

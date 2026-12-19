@@ -1,6 +1,6 @@
 import { html } from '../core/view.js';
 import { layout } from './layout.js';
-import { csrfField } from './helpers.js';
+import { csrfField, picture, stillOf } from './helpers.js';
 
 // Newspaper style, UTC: "19 Dec · 16:32".
 export const when = (iso) => {
@@ -22,12 +22,13 @@ const byline = (p) => html`By <a href="/u/${p.username}"><strong>${p.username}</
 // Photographs without a headline get a quiet fallback so every plate keeps its caption.
 const titleOf = (p) => p.headline || `Untitled, ${new Date(p.created_at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' })}`;
 
-const altOf = (p) => p.headline ? `${p.headline}, photograph by ${p.username}` : `Photograph by ${p.username}, ${when(p.created_at)}`;
+const noun = (p) => (p.kind === 'clip' ? 'newsreel' : 'photograph');
+const altOf = (p) => p.headline ? `${p.headline}, ${noun(p)} by ${p.username}` : `${p.kind === 'clip' ? 'Newsreel' : 'Photograph'} by ${p.username}, ${when(p.created_at)}`;
 
 const card = (ctx, p, back, idPrefix = 'photo') => html`<article class="plate" id="${idPrefix}-${p.id}">
 <h2 class="plate__title"><a href="/gallery/${p.id}">${titleOf(p)}</a></h2>
-<a href="/gallery/${p.id}"><img src="/photos/${p.filename}" width="320" height="240" loading="lazy" alt="${altOf(p)}"></a>
-<p class="plate__cap">Photo: <a href="/u/${p.username}">${p.username}</a> &middot; <time datetime="${p.created_at}">${shortDay(p.created_at)}</time> &middot; No. ${p.id}</p>
+<a href="/gallery/${p.id}">${picture(p, { width: 320, height: 240, alt: altOf(p) })}</a>
+<p class="plate__cap">${p.kind === 'clip' ? 'Newsreel' : 'Photo'}: <a href="/u/${p.username}">${p.username}</a> &middot; <time datetime="${p.created_at}">${shortDay(p.created_at)}</time> &middot; No. ${p.id}</p>
 <div class="plate__bar">
 <a href="/gallery/${p.id}#comments">${plural(p.comments, 'comment')}</a>
 ${likeControl(ctx, p, back)}
@@ -146,22 +147,22 @@ const socialTags = (ctx, p) => html`<meta property="og:type" content="website">
 <meta property="og:site_name" content="The Camagru Pictorial Advertiser">
 <meta property="og:title" content="${SHARE_TEXT(p)}">
 <meta property="og:url" content="${ctx.cfg.baseUrl}/gallery/${p.id}">
-<meta property="og:image" content="${ctx.cfg.baseUrl}/photos/${p.filename}">
+<meta property="og:image" content="${ctx.cfg.baseUrl}/photos/${p.kind === 'clip' ? stillOf(p.filename) : p.filename}">
 <meta property="og:image:type" content="image/png">
-<meta property="og:image:width" content="640">
-<meta property="og:image:height" content="480">
+<meta property="og:image:width" content="${p.kind === 'clip' ? 320 : 640}">
+<meta property="og:image:height" content="${p.kind === 'clip' ? 240 : 480}">
 <meta property="og:image:alt" content="${altOf(p)}">
 <meta name="twitter:card" content="summary_large_image">`;
 
 export const photoPage = (ctx, { photo: p, comments }) => layout({
   head: socialTags(ctx, p),
-  ctx, active: 'gallery', scripts: ['/js/ajax.js', '/js/gallery.js'], title: p.headline || `Photograph by ${p.username}`,
+  ctx, active: 'gallery', scripts: ['/js/ajax.js', '/js/gallery.js'], title: p.headline || `${p.kind === 'clip' ? 'Newsreel' : 'Photograph'} by ${p.username}`,
   body: html`<p><a href="/">&larr; Back to the gallery</a></p>
-<p class="kicker">Photograph No. ${p.id} &middot; Feature</p>
+<p class="kicker">${p.kind === 'clip' ? 'Newsreel' : 'Photograph'} No. ${p.id} &middot; Feature</p>
 <h1 class="headline headline--photo">${titleOf(p)}</h1>
-<p class="byline">Photographed by ${p.username} &middot; Printed ${when(p.created_at)}</p>
+<p class="byline">${p.kind === 'clip' ? 'Filmed' : 'Photographed'} by ${p.username} &middot; Printed ${when(p.created_at)}</p>
 <article class="print">
-<div class="print__img"><img src="/photos/${p.filename}" width="640" height="480" alt="${altOf(p)}"></div>
+<div class="print__img">${picture(p, { width: 640, height: 480, alt: altOf(p), lazy: false })}</div>
 <div class="plate__bar"><span class="plate__by">${byline(p)}</span><time datetime="${p.created_at}">${when(p.created_at)}</time></div>
 <div class="plate__bar"><span data-likes>${plural(p.likes, 'like')}</span>${likeControl(ctx, p, `/gallery/${p.id}`)}</div>
 </article>

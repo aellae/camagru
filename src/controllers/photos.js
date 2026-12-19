@@ -1,10 +1,10 @@
-import { writeFile, rm } from 'node:fs/promises';
+import { writeFile, rm, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { randomBytes } from 'node:crypto';
 import { sendJson, redirect, wantsJson } from '../core/http.js';
 import { sendFile } from '../core/static.js';
-import { ORIENTATIONS, DEFAULT_PLACEMENT, SCALE_MIN, SCALE_MAX } from '../core/image.js';
-import { PngError } from '../core/png.js';
+import { ORIENTATIONS, DEFAULT_PLACEMENT, SCALE_MIN, SCALE_MAX, CLIP } from '../core/image.js';
+import { PngError, stillPng } from '../core/png.js';
 import { guard } from '../core/throttle.js';
 import { normalizeHeadline } from '../core/validate.js';
 import { FILTER_NAMES } from '../core/filters.js';
@@ -12,7 +12,7 @@ import { thumbnail } from '../core/overlays.js';
 import { crc32 } from 'node:zlib';
 import * as images from '../models/images.js';
 
-const FILE_NAME = /^[a-f0-9]{32}\.png$/;
+const FILE_NAME = /^([a-f0-9]{32})(\.still)?\.png$/;
 const OVERLAY_NAME = /^([a-z0-9-]+)(\.portrait)?(\.thumb)?\.png$/;
 const notFound = () => Object.assign(new Error('Not found'), { status: 404 });
 
@@ -29,18 +29,36 @@ const describe = (row) => ({
   deleteUrl: `/photos/${row.id}/delete`,
   createdAt: row.created_at,
   headline: row.headline,
+  kind: row.kind,
+  ...(row.kind === 'clip' ? { stillUrl: `/photos/${row.filename.replace(/\.png$/, '.still.png')}` } : {}),
 });
 
-// Serves a finished photograph. Only files that are in the database are ever served.
+// Serves a finished photograph or clip. Only files that are in the database are ever served.
+// <name>.still.png is the first frame of a clip, for link previews and readers who prefer less motion.
 export async function photoFile(ctx) {
-  const { name } = ctx.params;
-  if (!FILE_NAME.test(name) || !images.findByFilename(ctx.db, name)) throw notFound();
+  const match = FILE_NAME.exec(ctx.params.name);
+  const name = match && `${match[1]}.png`;
+  const row = name && images.findByFilename(ctx.db, name);
+  if (!row || (match[2] && row.kind !== 'clip')) throw notFound();
   // Public by design, and shared sites need to load it for link previews.
   ctx.res.setHeader('Cross-Origin-Resource-Policy', 'cross-origin');
+  if (match[2]) return sendStill(ctx, join(ctx.cfg.uploadsDir, name));
   const sent = await sendFile(ctx.req, ctx.res, join(ctx.cfg.uploadsDir, name), {
     type: 'image/png', cache: 'public, max-age=31536000, immutable',
   });
   if (!sent) throw notFound();
+}
+
+async function sendStill(ctx, path) {
+  let png;
+  try {
+    png = stillPng(await readFile(path));
+  } catch (err) {
+    if (err.code === 'ENOENT') throw notFound();
+    throw err;
+  }
+  ctx.res.writeHead(200, { 'Content-Type': 'image/png', 'Content-Length': png.length, 'Cache-Control': 'public, max-age=31536000, immutable' });
+  ctx.res.end(ctx.req.method === 'HEAD' ? undefined : png);
 }
 
 // Serves an overlay PNG (for the live preview and the catalogue).
@@ -77,7 +95,8 @@ function placementOf(form) {
   return out;
 }
 
-// One endpoint for both ways in: a webcam capture (sent by script) and a file upload (plain form).
+// One endpoint for every way in: a webcam capture or a clip (sent by script) and a file upload (plain form).
+// A clip (kind=clip) arrives as a film strip: `frames` webcam frames stacked in one PNG.
 export async function createPhoto(ctx) {
   if (!ctx.user) return reject(ctx, 401, 'Please sign in first.');
   guard(ctx, `photo:${ctx.user.id}`, 60);
@@ -97,10 +116,20 @@ export async function createPhoto(ctx) {
   if (typeof orientation !== 'string' || !Object.hasOwn(ORIENTATIONS, orientation)) return reject(ctx, 400, 'Choose landscape or portrait.');
   const placement = placementOf(ctx.form);
   if (!placement) return reject(ctx, 400, 'The overlay position is not valid.');
+  const kind = ctx.form.kind === undefined || ctx.form.kind === '' ? 'photo' : ctx.form.kind;
+  if (kind !== 'photo' && kind !== 'clip') return reject(ctx, 400, 'Choose a photograph or a newsreel.');
+  const frames = kind === 'clip' && /^\d{1,2}$/.test(ctx.form.frames ?? '') ? Number(ctx.form.frames) : null;
+  if (kind === 'clip' && (frames === null || frames < CLIP.minFrames || frames > CLIP.maxFrames)) {
+    return reject(ctx, 400, `A newsreel has ${CLIP.minFrames} to ${CLIP.maxFrames} frames.`);
+  }
 
+  const layer = orientation === 'portrait' ? overlay.portrait : overlay.image;
   let png;
   try {
-    png = await ctx.composer.compose(file.data, orientation === 'portrait' ? overlay.portrait : overlay.image, placement, filter, orientation); // decode, crop, resize, overlay, re-encode, in a worker thread
+    // decode, crop, resize, overlay, re-encode, in a worker thread
+    png = kind === 'clip'
+      ? await ctx.composer.composeClip(file.data, frames, layer, placement, filter, orientation)
+      : await ctx.composer.compose(file.data, layer, placement, filter, orientation);
   } catch (err) {
     if (err instanceof PngError) return reject(ctx, 400, err.message);
     throw err;
@@ -111,14 +140,14 @@ export async function createPhoto(ctx) {
   await writeFile(path, png, { flag: 'wx' });
   let id;
   try {
-    id = images.createImage(ctx.db, { userId: ctx.user.id, filename, headline: headline.value });
+    id = images.createImage(ctx.db, { userId: ctx.user.id, filename, headline: headline.value, kind });
   } catch (err) {
     await rm(path, { force: true });
     throw err;
   }
 
   if (wantsJson(ctx.req)) return sendJson(ctx.res, 201, describe(images.findByFilename(ctx.db, filename)));
-  ctx.sessions.setFlash(ctx, { kind: 'ok', text: 'Your photograph is filed in the gallery.' });
+  ctx.sessions.setFlash(ctx, { kind: 'ok', text: kind === 'clip' ? 'Your newsreel is filed in the gallery.' : 'Your photograph is filed in the gallery.' });
   redirect(ctx.res, '/studio');
 }
 

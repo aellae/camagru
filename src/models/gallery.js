@@ -1,7 +1,7 @@
 // Public gallery queries: photographs with their author, like count and comment count.
 export const PER_PAGE = 6;
 
-const CARD = `SELECT i.id, i.filename, i.headline, i.created_at, u.username, i.user_id,
+const CARD = `SELECT i.id, i.filename, i.headline, i.kind, i.created_at, u.username, i.user_id,
   (SELECT COUNT(*) FROM likes l WHERE l.image_id = i.id) AS likes,
   (SELECT COUNT(*) FROM comments c WHERE c.image_id = i.id) AS comments,
   EXISTS (SELECT 1 FROM likes l WHERE l.image_id = i.id AND l.user_id = ?) AS liked
