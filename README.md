@@ -27,9 +27,14 @@ Data lives in two Docker volumes (`db-data`, `uploads`). `docker compose down -v
 
 Without Docker (Node 22.13+): `cp .env.example .env`, set `SMTP_HOST=localhost`, then `npm start`.
 
-## Demo account
+## Demo data
 
-`make seed` (or `npm run seed` without Docker) creates two confirmed accounts, **`demo`** and **`reader`**, both with password **`Password123!`**, so you can sign in without the email step. It is idempotent. The password is public, so don't run it on a real deployment.
+`make seed` (or `npm run seed` without Docker) fills the app with mock data for a review:
+
+- eight confirmed accounts, all with password **`Password123!`**, so you can sign in without the email step: `demo`, `reader`, `margot_lens`, `tobias_k`, `nonna_rita`, `kenji_m`, `dolores_v`, `sam_okafor`;
+- 25 pictures (19 photographs and 6 newsreels) spread over the last three weeks, each with a headline and a description (the author's first comment), plus likes and comments from the other accounts.
+
+The source pictures are in `assets/seed/` and go through the same pipeline as real uploads (crop, levels, overlay, printing process). The newsreels are made from stills: a slow zoom, or a flip book for a picture with stacked frames. The seed is idempotent: it adds only the accounts and pictures that are missing. With Docker, run `make` first so the image contains `assets/seed/`. The password is public, so don't run it on a real deployment.
 
 ## Tests
 

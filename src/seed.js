@@ -3,20 +3,23 @@ import { openDb, migrate } from './core/db.js';
 import { hashPassword } from './core/password.js';
 import { findByUsername, createUser } from './models/users.js';
 import { createImage } from './models/images.js';
-import { encodePng } from './core/png.js';
+import { decodePng, encodeApng } from './core/png.js';
 import { applyFilter, autoLevels } from './core/filters.js';
-import { PHOTO_WIDTH as W, PHOTO_HEIGHT as H } from './core/image.js';
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { composePhoto, coverResize, flatten, ORIENTATIONS, CLIP, DEFAULT_PLACEMENT } from './core/image.js';
+import { loadOverlays } from './core/overlays.js';
+import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { randomBytes } from 'node:crypto';
 
-// Demo accounts for trying the app without the email confirmation step. Development only: the
-// password is public, so never run this against a real deployment. Safe to run more than once.
+// Mock data for trying and reviewing the app: confirmed accounts, photographs, newsreels, likes and
+// comments. Development only: the password is public, so never run this against a real deployment.
+// Safe to run more than once: existing accounts and pictures are left alone, missing ones are added.
 export const DEMO_PASSWORD = 'Password123!';
-export const DEMO_USERS = [
-  { username: 'demo', email: 'demo@camagru.local', password: DEMO_PASSWORD },
-  { username: 'reader', email: 'reader@camagru.local', password: DEMO_PASSWORD },
-];
+const account = (username) => ({ username, email: `${username}@camagru.local`, password: DEMO_PASSWORD });
+export const DEMO_USERS = ['demo', 'reader', 'margot_lens', 'tobias_k', 'nonna_rita', 'kenji_m', 'dolores_v', 'sam_okafor'].map(account);
+
+// Source pictures, already PNG (the server decodes nothing else), in assets/seed.
+export const SEED_DIR = new URL('../assets/seed/', import.meta.url).pathname;
 
 // Creates any missing demo account, confirmed. Returns the usernames it created.
 export async function seedDemo(db) {
@@ -30,59 +33,246 @@ export async function seedDemo(db) {
   return created;
 }
 
-// ---- Demo photographs: small painted scenes, so the gallery has something in it. ----
-const mix = (a, b, t) => a.map((v, i) => Math.round(v + (b[i] - v) * t));
-
-export function scene({ sky, ground, sun, hills, seed }) {
-  const data = new Uint8Array(W * H * 4);
-  const put = (x, y, c) => { if (x >= 0 && x < W && y >= 0 && y < H) { const i = (y * W + x) * 4; data[i] = c[0]; data[i + 1] = c[1]; data[i + 2] = c[2]; data[i + 3] = 255; } };
-  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) put(x, y, mix(sky[0], sky[1], y / H));
-  const [sx, sy, sr, sc] = sun;
-  for (let y = sy - sr; y <= sy + sr; y++) for (let x = sx - sr; x <= sx + sr; x++) {
-    const d = Math.hypot(x - sx, y - sy);
-    if (d <= sr) put(x, y, sc); else if (d <= sr * 1.8) { const i = (y * W + x) * 4; if (x >= 0 && x < W && y >= 0 && y < H) { const t = 0.35 * (1 - (d - sr) / (sr * 0.8)); for (let k = 0; k < 3; k++) data[i + k] = Math.round(data[i + k] + (sc[k] - data[i + k]) * t); } }
-  }
-  hills.forEach((c, n) => {
-    const base = H * (0.55 + n * 0.13), amp = 30 + n * 8, f = 0.006 + n * 0.003, ph = seed * (n + 1);
-    for (let x = 0; x < W; x++) {
-      const top = Math.round(base + Math.sin(x * f + ph) * amp + Math.sin(x * f * 2.7 + ph * 2) * amp * 0.35);
-      for (let y = Math.max(0, top); y < H; y++) put(x, y, mix(c, ground, (y - top) / H));
-    }
-  });
-  return { width: W, height: H, data };
-}
-
-export const PHOTOS = [
-  { headline: 'Dawn Breaks Over Quiet Hills', filter: 'none', sky: [[250, 190, 120], [120, 150, 200]], ground: [40, 60, 50], sun: [470, 250, 34, [255, 240, 200]], hills: [[90, 110, 120], [60, 90, 85], [35, 60, 50]], seed: 1 },
-  { headline: 'Harvest Moon Draws Crowds', filter: 'sepia', sky: [[20, 25, 60], [90, 80, 120]], ground: [10, 15, 25], sun: [200, 120, 42, [250, 245, 220]], hills: [[40, 45, 80], [25, 30, 55], [12, 15, 30]], seed: 2 },
-  { headline: 'Storm Clears, Sun Returns', filter: 'mono', sky: [[90, 100, 130], [230, 210, 170]], ground: [50, 60, 40], sun: [330, 300, 28, [255, 250, 230]], hills: [[110, 120, 110], [80, 100, 70], [45, 65, 40]], seed: 3 },
-  { headline: 'Desert Evening, Nothing to Report', filter: 'halftone', sky: [[240, 120, 70], [250, 210, 140]], ground: [120, 60, 30], sun: [520, 280, 46, [255, 230, 150]], hills: [[190, 110, 70], [150, 80, 45], [100, 55, 30]], seed: 4 },
-  { headline: 'Winter Arrives Early in the Valley', filter: 'none', sky: [[170, 195, 225], [235, 240, 248]], ground: [200, 210, 225], sun: [140, 110, 24, [255, 255, 255]], hills: [[200, 215, 235], [170, 190, 215], [140, 160, 190]], seed: 5 },
-  { headline: 'Local Lake Calm, Say Witnesses', filter: 'sepia', sky: [[130, 180, 220], [220, 235, 240]], ground: [30, 90, 110], sun: [400, 150, 30, [255, 250, 210]], hills: [[80, 120, 100], [50, 100, 110], [30, 80, 110]], seed: 6 },
-  { headline: 'Midnight Special: The Town Sleeps', filter: 'mono', sky: [[5, 10, 35], [50, 60, 110]], ground: [5, 5, 15], sun: [90, 90, 18, [240, 240, 255]], hills: [[30, 35, 70], [18, 20, 45], [8, 8, 20]], seed: 7 },
+// Each picture: its source file, author, headline (the title) and description, which the author
+// posts as the first comment. `daysAgo` spreads them over three weeks; the newest ones carry the
+// likes that fill the weekly "most applauded" block.
+// Clips: `motion` is a slow zoom over one still; `flipbook` cuts the source into stacked frames.
+export const POSTS = [
+  { file: 'little-protester', author: 'margot_lens', orientation: 'portrait', filter: 'none', daysAgo: 20,
+    headline: 'Youngest Marcher Holds the Line',
+    description: 'Downtown on Saturday. She would not hand the sign to anybody for three hours.',
+    likes: ['reader', 'tobias_k', 'nonna_rita', 'sam_okafor'],
+    comments: [['nonna_rita', 'The future is in good hands.'], ['sam_okafor', 'What does the sign say? I need to know.']] },
+  { file: 'corn-dog', author: 'kenji_m', orientation: 'landscape', filter: 'none', daysAgo: 19,
+    headline: 'Corn Dog Recovered, Owner Lifted to Safety',
+    description: 'She slipped on the path. The corn dog never touched the ground. Priorities.',
+    likes: ['demo', 'margot_lens', 'dolores_v'],
+    comments: [['dolores_v', 'Not a single crumb lost. A professional.']] },
+  { file: 'banana-hat', author: 'dolores_v', orientation: 'portrait', filter: 'none', daysAgo: 18,
+    headline: 'Local Girl Unveils Spring Fashion: The Banana',
+    description: 'My niece after lunch. She says it is a crown and we must all bow.',
+    likes: ['reader', 'kenji_m'],
+    comments: [['kenji_m', 'Paris, Milan, and now this kitchen.']] },
+  { file: 'bar-window', author: 'tobias_k', orientation: 'portrait', filter: 'sepia', daysAgo: 17,
+    headline: 'Proprietor Unimpressed by Today\'s Customers',
+    description: 'The lady who runs the bar on the corner. Forty years behind that counter, and she has seen it all.',
+    likes: ['demo', 'margot_lens', 'nonna_rita', 'kenji_m', 'sam_okafor'],
+    comments: [['nonna_rita', 'Those sunglasses! I want them.'], ['margot_lens', 'The colours on that wall are unreal.']] },
+  { file: 'curlers', author: 'nonna_rita', orientation: 'portrait', filter: 'none', daysAgo: 16,
+    headline: 'Getting Ready Since 1974',
+    description: 'My sister every Saturday night. Curlers in, mascara on, nobody gets in the bathroom.',
+    likes: ['dolores_v', 'tobias_k'],
+    comments: [['dolores_v', 'This is a whole mood.']] },
+  { file: 'rough-seas', author: 'sam_okafor', kind: 'clip', orientation: 'portrait', filter: 'none', daysAgo: 15,
+    motion: { to: 1.18, pan: [0, 0.4] },
+    headline: 'Rough Seas Off the Coast',
+    description: 'Filmed from the back of the ferry. Nobody else stayed outside.',
+    likes: ['reader', 'kenji_m'],
+    comments: [['reader', 'I feel seasick just watching.']] },
+  { file: 'pizza', author: 'demo', orientation: 'portrait', filter: 'none', daysAgo: 14,
+    headline: 'Boy Attempts Entire Pizza, Experts Doubtful',
+    description: 'Friday is pizza night. He has his own method and he will not be told otherwise.',
+    likes: ['reader', 'tobias_k', 'margot_lens'],
+    comments: [['tobias_k', 'Fold it, then eat it. Classic technique.'], ['reader', 'A man of ambition.']] },
+  { file: 'balcony-gossip', author: 'nonna_rita', orientation: 'portrait', filter: 'sepia', daysAgo: 13,
+    headline: 'Neighbours Exchange the Latest News',
+    description: 'Every morning at nine, over the street. Faster than any newspaper.',
+    likes: ['demo', 'reader', 'margot_lens', 'tobias_k', 'kenji_m', 'dolores_v'],
+    comments: [['margot_lens', 'The original social network.'], ['kenji_m', 'I would pay to know what they are saying.']] },
+  { file: 'snorkel-couple', author: 'margot_lens', orientation: 'portrait', filter: 'none', daysAgo: 12,
+    headline: 'Couple Prepared for Any Depth of Water',
+    description: 'Fifty years married and they still match their masks. The water was knee deep.',
+    likes: ['nonna_rita', 'sam_okafor'],
+    comments: [['sam_okafor', 'Safety first.']] },
+  { file: 'first-toast', author: 'reader', orientation: 'portrait', filter: 'sepia', overlay: 'border', daysAgo: 11,
+    headline: 'Youngest Guest Makes the Toast',
+    description: 'Found this in a family album from my cousin\'s wedding. It was apple juice, I promise.',
+    likes: ['demo', 'dolores_v'],
+    comments: [['demo', 'Cheers to that.']] },
+  { file: 'night-bus', author: 'kenji_m', kind: 'clip', orientation: 'portrait', filter: 'none', daysAgo: 10,
+    motion: { to: 1.12, pan: [0.3, -0.2] },
+    headline: 'Grandma Takes Over the Night Bus',
+    description: 'Last bus home. She had more energy than everybody else on board.',
+    likes: ['demo', 'reader', 'nonna_rita', 'dolores_v', 'sam_okafor'],
+    comments: [['nonna_rita', 'That is me in ten years.'], ['dolores_v', 'Icon behaviour.']] },
+  { file: 'teamwork', author: 'tobias_k', orientation: 'portrait', filter: 'mono', daysAgo: 9,
+    headline: 'Teamwork Reaches New Heights',
+    description: 'Two brothers, one problem, one solution. We are still not sure it was a good one.',
+    likes: ['kenji_m', 'sam_okafor', 'margot_lens'],
+    comments: [['kenji_m', 'Engineering at its finest.']] },
+  { file: 'bubble-bath', author: 'dolores_v', orientation: 'portrait', filter: 'none', daysAgo: 8,
+    headline: 'Bath Night: Two Faces, One Mountain of Foam',
+    description: 'We used the whole bottle. The dog has never been cleaner.',
+    likes: ['demo', 'reader', 'margot_lens', 'tobias_k', 'nonna_rita'],
+    comments: [['margot_lens', 'The dog looks so calm.'], ['tobias_k', 'Who is having more fun?']] },
+  { file: 'big-jeans', author: 'sam_okafor', kind: 'clip', orientation: 'landscape', filter: 'none', daysAgo: 7,
+    motion: { to: 1.15, pan: [-0.3, 0] },
+    headline: 'Strolling Through Town in Very Big Jeans',
+    description: 'A walk by the river on a grey afternoon. The stars came free with the trousers.',
+    likes: ['kenji_m', 'dolores_v'],
+    comments: [['dolores_v', 'The trousers deserve their own headline.']] },
+  { file: 'duck-hats', author: 'margot_lens', orientation: 'landscape', filter: 'none', daysAgo: 6,
+    headline: 'Pool Committee Announces New Uniform',
+    description: 'My grandmother and her best friend at the summer pool party. They wore the hats all day.',
+    likes: ['demo', 'reader', 'tobias_k', 'nonna_rita', 'kenji_m', 'dolores_v', 'sam_okafor'],
+    comments: [['nonna_rita', 'Finally a fashion I understand.'], ['demo', 'Best photograph on these pages.'], ['sam_okafor', 'Quack.']] },
+  { file: 'home-haircut', author: 'dolores_v', orientation: 'portrait', filter: 'none', daysAgo: 5,
+    headline: 'Home Haircut Goes Exactly to Plan',
+    description: 'Fringe trim, kitchen mirror, no hairdresser. It turned out better than expected.',
+    likes: ['reader', 'margot_lens'],
+    comments: [['reader', 'Brave. Very brave.']] },
+  { file: 'river-computer', author: 'tobias_k', kind: 'clip', orientation: 'landscape', filter: 'sepia', daysAgo: 5,
+    motion: { to: 1.1, pan: [0.2, 0.2] },
+    headline: 'Computer Taken for Its First Swim',
+    description: 'Found an old computer at the market. It wanted to see the river before retirement.',
+    likes: ['demo', 'kenji_m', 'sam_okafor', 'nonna_rita'],
+    comments: [['kenji_m', 'Did it still boot afterwards?'], ['tobias_k', 'It did not. Worth it.']] },
+  { file: 'big-pants', author: 'nonna_rita', orientation: 'portrait', filter: 'none', daysAgo: 4,
+    headline: 'He Will Grow Into Them, Says Mother',
+    description: 'My grandson borrowed his father\'s pyjamas. He refused to take them off all morning.',
+    likes: ['demo', 'margot_lens', 'dolores_v', 'sam_okafor'],
+    comments: [['margot_lens', 'The confidence!']] },
+  { file: 'goldfish', author: 'reader', kind: 'clip', orientation: 'landscape', filter: 'none', daysAgo: 3,
+    flipbook: 2,
+    headline: 'Goldfish Meets Its Biggest Fan',
+    description: 'They stared at each other for ten minutes. Nobody blinked. Well, one of them cannot.',
+    likes: ['demo', 'margot_lens', 'tobias_k', 'nonna_rita', 'kenji_m', 'dolores_v'],
+    comments: [['dolores_v', 'The fish looks worried.'], ['nonna_rita', 'That face against the glass!']] },
+  { file: 'party-line', author: 'demo', orientation: 'portrait', filter: 'mono', daysAgo: 3,
+    headline: 'Party Line Delivers Shocking News',
+    description: 'From my grandmother\'s photo box. Nobody remembers what was said on that call.',
+    likes: ['reader', 'nonna_rita', 'tobias_k'],
+    comments: [['nonna_rita', 'Telephones were serious business back then.']] },
+  { file: 'never-called', author: 'kenji_m', orientation: 'portrait', filter: 'none', daysAgo: 2,
+    headline: 'He Never Called Back',
+    description: 'A staged shoot for a friend\'s photography class. Pink everything was the brief.',
+    likes: ['demo', 'margot_lens', 'dolores_v'],
+    comments: [['margot_lens', 'The colour grading is perfect.']] },
+  { file: 'rice-fields', author: 'margot_lens', kind: 'clip', orientation: 'landscape', filter: 'none', daysAgo: 2,
+    motion: { to: 1.14, pan: [0.4, 0] },
+    headline: 'Riding Home Through the Paddies',
+    description: 'Golden hour, a bicycle and a dog on the back seat. Holiday in one picture.',
+    likes: ['reader', 'tobias_k', 'kenji_m', 'sam_okafor', 'dolores_v'],
+    comments: [['sam_okafor', 'Take me there.'], ['reader', 'The dog is the real passenger here.']] },
+  { file: 'sunbather', author: 'sam_okafor', orientation: 'portrait', filter: 'halftone', daysAgo: 1,
+    headline: 'Sunbather Stands Her Ground',
+    description: 'She has had that spot on the beach every summer since the hotel was built.',
+    likes: ['demo', 'nonna_rita'],
+    comments: [['nonna_rita', 'Respect the regulars.']] },
+  { file: 'heard-it-first', author: 'reader', orientation: 'portrait', filter: 'sepia', daysAgo: 1,
+    headline: 'She Heard It Here First',
+    description: 'Same girl, same call, a different print. Which one do you prefer?',
+    likes: ['demo', 'kenji_m'],
+    comments: [['demo', 'Sepia wins.']] },
+  { file: 'cheek-kiss', author: 'tobias_k', orientation: 'landscape', filter: 'none', daysAgo: 0,
+    headline: 'Father Claims Cheek, Baby Allows It',
+    description: 'My dad and me, around 1998. Scanned from a print that lived on the fridge for years.',
+    likes: ['demo', 'reader', 'margot_lens', 'nonna_rita'],
+    comments: [['margot_lens', 'This made my day.'], ['nonna_rita', 'So much love in one picture.']] },
 ];
 
-const levelled = (image) => { autoLevels(image); return image; };
+// ---- Newsreels from stills ----
+function crop({ width, data }, x, y, w, h) {
+  const out = Buffer.alloc(w * h * 4);
+  for (let row = 0; row < h; row++) {
+    const start = ((y + row) * width + x) * 4;
+    out.set(data.subarray(start, start + w * 4), row * w * 4);
+  }
+  return { width: w, height: h, data: out };
+}
 
-const COMMENTS = ['A fine composition. The editor approves.', 'Stop the presses, this is lovely.', 'I would frame this and hang it above the fireplace.', 'Splendid light!'];
+// A slow zoom (and drift) into the still and back out, so the loop has no jump.
+function motionFrames(source, { to, pan }, filter, width, height, count = CLIP.maxFrames) {
+  const frames = [];
+  for (let i = 0; i < count; i++) {
+    const t = (1 - Math.cos((2 * Math.PI * i) / count)) / 2;
+    const zoom = 1 + (to - 1) * t;
+    const w = Math.round(source.width / zoom);
+    const h = Math.round(source.height / zoom);
+    const x = Math.round(((source.width - w) / 2) * (1 + pan[0] * t));
+    const y = Math.round(((source.height - h) / 2) * (1 + pan[1] * t));
+    frames.push(applyFilter(coverResize(crop(source, x, y, w, h), width, height), filter));
+  }
+  return frames;
+}
 
-export async function seedPhotos(db, uploadsDir) {
-  if (db.get('SELECT COUNT(*) AS n FROM images').n > 0) return 0;
+// The source holds `count` pictures stacked top to bottom (a flip book); they take turns, looping.
+function flipbookFrames(source, count, filter, width, height, total = CLIP.maxFrames) {
+  const h = Math.floor(source.height / count);
+  const pages = Array.from({ length: count }, (_, i) => applyFilter(coverResize(crop(source, 0, i * h, source.width, h), width, height), filter));
+  const hold = Math.max(1, Math.floor(total / (count * 2)));
+  return Array.from({ length: total }, (_, i) => pages[Math.floor(i / hold) % count]);
+}
+
+function renderClip(post, png) {
+  const source = decodePng(png);
+  flatten(source.data, [255, 255, 255]);
+  autoLevels(source);
+  const width = ORIENTATIONS[post.orientation].width * CLIP.scale;
+  const height = ORIENTATIONS[post.orientation].height * CLIP.scale;
+  const frames = post.flipbook
+    ? flipbookFrames(source, post.flipbook, post.filter, width, height)
+    : motionFrames(source, post.motion, post.filter, width, height);
+  return encodeApng(frames, { delayMs: CLIP.delayMs });
+}
+
+function renderPhoto(post, png, overlays) {
+  const overlay = post.overlay && overlays().get(post.overlay);
+  const layer = overlay && (post.orientation === 'portrait' ? overlay.portrait : overlay.image);
+  return composePhoto(png, layer, overlay?.place ?? DEFAULT_PLACEMENT, post.filter, post.orientation);
+}
+
+// Painted landscapes made by earlier versions of this seed. The gallery should show only real
+// pictures, so they are removed from databases that still have them.
+const RETIRED_HEADLINES = [
+  'Dawn Breaks Over Quiet Hills', 'Harvest Moon Draws Crowds', 'Storm Clears, Sun Returns', 'Desert Evening, Nothing to Report',
+  'Winter Arrives Early in the Valley', 'Local Lake Calm, Say Witnesses', 'Midnight Special: The Town Sleeps',
+];
+
+// Deletes the retired painted scenes (likes and comments cascade). Returns how many were removed.
+export function removeRetired(db, uploadsDir) {
+  const rows = db.all(`SELECT i.id, i.filename FROM images i JOIN users u ON u.id = i.user_id
+    WHERE u.username IN ('demo', 'reader') AND i.headline IN (${RETIRED_HEADLINES.map(() => '?').join(', ')})`, ...RETIRED_HEADLINES);
+  for (const { id, filename } of rows) {
+    db.run('DELETE FROM images WHERE id = ?', id);
+    rmSync(join(uploadsDir, filename), { force: true });
+  }
+  return rows.length;
+}
+
+const DAY = 86_400_000;
+const iso = (ms) => new Date(ms).toISOString();
+
+// Adds every picture in POSTS that its author does not have yet. Returns how many were added.
+export async function seedGallery(db, uploadsDir, { overlaysDir, now = Date.now() } = {}) {
   await seedDemo(db);
-  const [demo, reader] = DEMO_USERS.map((u) => findByUsername(db, u.username));
+  const ids = new Map(DEMO_USERS.map((u) => [u.username, findByUsername(db, u.username).id]));
+  let cache;
+  const overlays = () => (cache ??= loadOverlays(overlaysDir ?? new URL('../assets/overlays/', import.meta.url).pathname));
   mkdirSync(uploadsDir, { recursive: true });
-  const now = Date.now();
-  PHOTOS.forEach((p, n) => {
-    const png = encodePng(applyFilter(levelled(scene(p)), p.filter), { alpha: false });
+  let added = 0;
+  POSTS.forEach((post, n) => {
+    const author = ids.get(post.author);
+    if (db.get('SELECT 1 FROM images WHERE user_id = ? AND headline = ?', author, post.headline)) return;
+    const kind = post.kind ?? 'photo';
+    const png = readFileSync(join(SEED_DIR, `${post.file}.png`));
+    const bytes = kind === 'clip' ? renderClip(post, png) : renderPhoto(post, png, overlays);
     const filename = `${randomBytes(16).toString('hex')}.png`;
-    writeFileSync(join(uploadsDir, filename), png);
-    const id = createImage(db, { userId: n % 3 === 2 ? reader.id : demo.id, filename, headline: p.headline });
-    const at = new Date(now - (PHOTOS.length - n) * 3_600_000 * 5).toISOString();
-    db.run('UPDATE images SET created_at = ? WHERE id = ?', at, id);
-    if (n % 2 === 0) db.run('INSERT OR IGNORE INTO likes (user_id, image_id) VALUES (?, ?)', n % 3 === 2 ? demo.id : reader.id, id);
-    if (n < COMMENTS.length) db.run('INSERT INTO comments (image_id, user_id, body) VALUES (?, ?, ?)', id, n % 3 === 2 ? demo.id : reader.id, COMMENTS[n]);
+    writeFileSync(join(uploadsDir, filename), bytes, { flag: 'wx' });
+    // Same hour offset for a given post on every run, so the order on the front page is stable.
+    const posted = now - post.daysAgo * DAY - ((n * 7) % 12) * 3_600_000 - 3_600_000;
+    db.transaction(() => {
+      const id = createImage(db, { userId: author, filename, headline: post.headline, kind });
+      db.run('UPDATE images SET created_at = ? WHERE id = ?', iso(posted), id);
+      const letters = [[post.author, post.description], ...post.comments];
+      letters.forEach(([who, body], k) => db.run('INSERT INTO comments (image_id, user_id, body, created_at) VALUES (?, ?, ?, ?)',
+        id, ids.get(who), body, iso(Math.min(now, posted + (k === 0 ? 60_000 : k * 2 * 3_600_000)))));
+      post.likes.forEach((who, k) => db.run('INSERT OR IGNORE INTO likes (user_id, image_id, created_at) VALUES (?, ?, ?)',
+        ids.get(who), id, iso(Math.min(now, posted + (k + 1) * 1_800_000))));
+    });
+    added++;
   });
-  return PHOTOS.length;
+  return added;
 }
 
 if (import.meta.main) {
@@ -91,8 +281,10 @@ if (import.meta.main) {
   const db = openDb(cfg.dbPath);
   migrate(db, cfg.migrationsDir);
   const created = await seedDemo(db);
-  const photos = await seedPhotos(db, cfg.uploadsDir);
+  const removed = removeRetired(db, cfg.uploadsDir);
+  const added = await seedGallery(db, cfg.uploadsDir, { overlaysDir: cfg.overlaysDir });
   db.close();
-  if (photos) console.log(`Added ${photos} demo photographs.`);
   for (const u of DEMO_USERS) console.log(`${created.includes(u.username) ? 'Created' : 'Already exists'}: ${u.username} / ${u.password}`);
+  if (removed) console.log(`Removed ${removed} painted demo scenes from an earlier seed.`);
+  console.log(added ? `Added ${added} pictures.` : 'Gallery already seeded: nothing to add.');
 }
