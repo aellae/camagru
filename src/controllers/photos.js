@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { randomBytes } from 'node:crypto';
 import { sendJson, redirect, wantsJson } from '../core/http.js';
 import { sendFile } from '../core/static.js';
-import { composePhoto } from '../core/image.js';
+import { composePhoto, DEFAULT_PLACEMENT, SCALE_MIN, SCALE_MAX } from '../core/image.js';
 import { PngError } from '../core/png.js';
 import { guard } from '../core/throttle.js';
 import * as images from '../models/images.js';
@@ -46,6 +46,22 @@ export async function overlayFile(ctx) {
   if (!(await sendFile(ctx.req, ctx.res, join(ctx.cfg.overlaysDir, overlay.file), { type: 'image/png' }))) throw notFound();
 }
 
+// Optional overlay placement. Missing means the default; present but malformed or out of range is refused.
+const NUMBER = /^-?\d{1,3}(\.\d{1,4})?$/;
+function placementOf(form) {
+  const out = { ...DEFAULT_PLACEMENT };
+  const limits = { cx: [0, 1], cy: [0, 1], scale: [SCALE_MIN, SCALE_MAX] };
+  for (const [key, [min, max]] of Object.entries(limits)) {
+    const given = form[key];
+    if (given === undefined || given === '') continue;
+    if (typeof given !== 'string' || !NUMBER.test(given)) return null;
+    const value = Number(given);
+    if (value < min || value > max) return null;
+    out[key] = value;
+  }
+  return out;
+}
+
 // One endpoint for both ways in: a webcam capture (sent by script) and a file upload (plain form).
 export async function createPhoto(ctx) {
   if (!ctx.user) return reject(ctx, 401, 'Please sign in first.');
@@ -55,10 +71,12 @@ export async function createPhoto(ctx) {
   if (!overlay) return reject(ctx, 400, 'Choose an overlay first.');
   const file = ctx.files.image;
   if (!file) return reject(ctx, 400, 'Choose a PNG image first.');
+  const placement = placementOf(ctx.form);
+  if (!placement) return reject(ctx, 400, 'The overlay position is not valid.');
 
   let png;
   try {
-    png = composePhoto(file.data, overlay.image); // decode, crop, resize, overlay, re-encode
+    png = composePhoto(file.data, overlay.image, placement); // decode, crop, resize, overlay, re-encode
   } catch (err) {
     if (err instanceof PngError) return reject(ctx, 400, err.message);
     throw err;

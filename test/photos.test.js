@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { existsSync, readdirSync, writeFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { deflateSync } from 'node:zlib';
 import { startAccountApp, csrfFrom, linkIn, pathOf } from './helpers.js';
@@ -244,5 +244,39 @@ test('HEAD works like GET without a body; photos can be embedded by other sites 
   assert.equal((await head.arrayBuffer()).byteLength, 0);
   assert.equal((await fetch(`${app.base}/`, { method: 'HEAD' })).status, 200);
   assert.equal((await fetch(`${app.base}/photos/${'f'.repeat(32)}.png`, { method: 'HEAD' })).status, 404);
+  await app.stop();
+});
+
+test('overlay placement: default unchanged, custom placement changes the result, bad values refused', async () => {
+  const app = await startAccountApp();
+  const b = await member(app);
+  const png = solidPng(64, 48, [30, 30, 200, 255]);
+  const post = async (fields) => {
+    const t = await tokenOf(b);
+    const body = new FormData();
+    body.append('overlay', 'top-hat');
+    body.append('image', new Blob([png]), 'a.png');
+    for (const [k, v] of Object.entries(fields)) body.append(k, v);
+    return b.request('/photos', { method: 'POST', headers: { 'x-csrf-token': t, accept: 'application/json' }, body });
+  };
+  const pixels = async (res) => decodePng(readFileSync(join(app.cfg.uploadsDir, new URL(JSON.parse(res.text).url, 'http://x').pathname.split('/').pop()))).data;
+
+  const plain = await post({});
+  const explicit = await post({ cx: '0.5', cy: '0.5', scale: '1' });
+  assert.equal(plain.status, 201);
+  assert.equal(explicit.status, 201);
+  assert.ok((await pixels(plain)).equals(await pixels(explicit)), 'explicit defaults match no placement');
+
+  const moved = await post({ cx: '0.2', cy: '0.8', scale: '0.5' });
+  assert.equal(moved.status, 201);
+  assert.ok(!(await pixels(moved)).equals(await pixels(plain)));
+
+  const before = rows(app);
+  for (const bad of [{ scale: '0' }, { scale: '0.1' }, { scale: '3.5' }, { scale: 'abc' }, { cx: '-0.1' }, { cx: '1.1' }, { cy: '2' }, { scale: '1e2' }, { cx: '0x1' }, { scale: 'NaN' }, { scale: 'Infinity' }, { cx: '0.123456' }]) {
+    const res = await post(bad);
+    assert.equal(res.status, 400, JSON.stringify(bad));
+    assert.match(JSON.parse(res.text).error, /overlay position/i);
+  }
+  assert.equal(rows(app), before, 'nothing stored for refused requests');
   await app.stop();
 });

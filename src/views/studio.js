@@ -24,13 +24,20 @@ export const studioPage = (ctx, { overlays, photos }) => layout({
 <figure class="viewfinder">
 <div class="viewfinder__frame">
 <video id="camera" autoplay playsinline muted></video>
-<img id="overlay-preview" alt="" hidden width="640" height="480">
+<img id="overlay-preview" alt="Overlay. Drag to move it. Use the arrow keys to move and plus or minus to resize." hidden width="640" height="480" tabindex="0">
 <p class="viewfinder__status" id="status" role="status" aria-live="polite">Starting the camera&hellip;</p>
 </div>
-<figcaption>Fig. 1. The live view, with your chosen overlay in place.</figcaption>
+<figcaption>Fig. 1. The live view, with your chosen overlay in place. Drag the overlay to move it, pinch or use the slider to resize.</figcaption>
+<div class="placer" id="placer" hidden>
+<label for="overlay-size">Overlay size</label>
+<input type="range" id="overlay-size" min="25" max="300" step="5" value="100">
+<output id="overlay-size-out" for="overlay-size">100%</output>
+<button type="button" class="btn" id="overlay-reset">Centre it</button>
+</div>
 </figure>
 <form id="studio-form" action="/photos" method="post" enctype="multipart/form-data">
 ${csrfField(ctx)}
+<input type="hidden" name="cx" value="0.5" id="place-cx"><input type="hidden" name="cy" value="0.5" id="place-cy"><input type="hidden" name="scale" value="1" id="place-scale">
 <fieldset class="catalogue">
 <legend>Catalogue of Overlays</legend>
 <div class="catalogue__grid">

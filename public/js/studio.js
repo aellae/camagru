@@ -17,6 +17,15 @@
   var list = document.getElementById('shots');
   var count = document.getElementById('photo-count');
   var empty = document.getElementById('no-photos');
+  var placer = document.getElementById('placer');
+  var sizeInput = document.getElementById('overlay-size');
+  var sizeOut = document.getElementById('overlay-size-out');
+  var resetButton = document.getElementById('overlay-reset');
+  var fields = {
+    cx: document.getElementById('place-cx'),
+    cy: document.getElementById('place-cy'),
+    scale: document.getElementById('place-scale')
+  };
   var WIDTH = canvas.width;
   var HEIGHT = canvas.height;
   var stream = null;
@@ -35,6 +44,7 @@
   function sync() {
     var overlay = selectedOverlay();
     preview.hidden = !overlay;
+    placer.hidden = !overlay;
     if (overlay) preview.src = '/overlays/' + overlay.value + '.png';
     capture.disabled = !(overlay && stream) || busy;
   }
@@ -65,6 +75,116 @@
         sync();
       });
   }
+
+  // --- Overlay placement ---------------------------------------------------------------------
+  // The overlay is drawn at `scale` times its size with its centre at (cx, cy), both as fractions of
+  // the frame. The server applies exactly the same numbers to the final photograph.
+  var MIN_SCALE = 0.25;
+  var MAX_SCALE = 3;
+  var place = { cx: 0.5, cy: 0.5, scale: 1 };
+
+  function clamp(value, min, max) {
+    return Math.min(max, Math.max(min, value));
+  }
+
+  function round(value) {
+    return Math.round(value * 10000) / 10000;
+  }
+
+  function applyPlace() {
+    place.cx = round(clamp(place.cx, 0, 1));
+    place.cy = round(clamp(place.cy, 0, 1));
+    place.scale = round(clamp(place.scale, MIN_SCALE, MAX_SCALE));
+    preview.style.left = place.cx * 100 + '%';
+    preview.style.top = place.cy * 100 + '%';
+    preview.style.width = place.scale * 100 + '%';
+    fields.cx.value = String(place.cx);
+    fields.cy.value = String(place.cy);
+    fields.scale.value = String(place.scale);
+    sizeInput.value = String(Math.round(place.scale * 100));
+    sizeOut.textContent = Math.round(place.scale * 100) + '%';
+  }
+
+  var pointers = {};
+  var gesture = null;
+
+  function pointerList() {
+    return Object.keys(pointers).map(function (id) { return pointers[id]; });
+  }
+
+  function beginGesture() {
+    var list = pointerList();
+    if (!list.length) {
+      gesture = null;
+      return;
+    }
+    gesture = { cx: place.cx, cy: place.cy, scale: place.scale, x: list[0].x, y: list[0].y };
+    if (list.length > 1) gesture.distance = Math.hypot(list[0].x - list[1].x, list[0].y - list[1].y);
+  }
+
+  preview.addEventListener('pointerdown', function (event) {
+    event.preventDefault();
+    preview.focus();
+    preview.setPointerCapture(event.pointerId);
+    pointers[event.pointerId] = { x: event.clientX, y: event.clientY };
+    beginGesture();
+  });
+
+  preview.addEventListener('pointermove', function (event) {
+    if (!pointers[event.pointerId] || !gesture) return;
+    pointers[event.pointerId] = { x: event.clientX, y: event.clientY };
+    var list = pointerList();
+    var box = preview.parentNode.getBoundingClientRect();
+    if (list.length > 1 && gesture.distance) {
+      var distance = Math.hypot(list[0].x - list[1].x, list[0].y - list[1].y);
+      place.scale = gesture.scale * (distance / gesture.distance);
+    } else {
+      place.cx = gesture.cx + (list[0].x - gesture.x) / box.width;
+      place.cy = gesture.cy + (list[0].y - gesture.y) / box.height;
+    }
+    applyPlace();
+  });
+
+  function endPointer(event) {
+    delete pointers[event.pointerId];
+    beginGesture();
+  }
+  preview.addEventListener('pointerup', endPointer);
+  preview.addEventListener('pointercancel', endPointer);
+
+  // Mouse wheel over the overlay resizes it.
+  preview.addEventListener('wheel', function (event) {
+    event.preventDefault();
+    place.scale *= event.deltaY < 0 ? 1.05 : 1 / 1.05;
+    applyPlace();
+  }, { passive: false });
+
+  // Keyboard: arrows move, plus and minus resize.
+  preview.addEventListener('keydown', function (event) {
+    var step = event.shiftKey ? 0.1 : 0.02;
+    var handled = true;
+    if (event.key === 'ArrowLeft') place.cx -= step;
+    else if (event.key === 'ArrowRight') place.cx += step;
+    else if (event.key === 'ArrowUp') place.cy -= step;
+    else if (event.key === 'ArrowDown') place.cy += step;
+    else if (event.key === '+' || event.key === '=') place.scale *= 1.1;
+    else if (event.key === '-') place.scale /= 1.1;
+    else handled = false;
+    if (handled) {
+      event.preventDefault();
+      applyPlace();
+    }
+  });
+
+  sizeInput.addEventListener('input', function () {
+    place.scale = Number(sizeInput.value) / 100;
+    applyPlace();
+  });
+
+  resetButton.addEventListener('click', function () {
+    place = { cx: 0.5, cy: 0.5, scale: 1 };
+    applyPlace();
+  });
 
   // Draws the current video frame, mirrored like the preview and cropped to 4:3 like the server does.
   function snapshot() {
@@ -140,6 +260,9 @@
       .then(function (blob) {
         var data = new FormData();
         data.append('overlay', overlay.value);
+        data.append('cx', fields.cx.value);
+        data.append('cy', fields.cy.value);
+        data.append('scale', fields.scale.value);
         data.append('image', blob, 'capture.png');
         return fetch(endpoint, {
           method: 'POST',
@@ -191,6 +314,7 @@
     if (stream) stream.getTracks().forEach(function (track) { track.stop(); });
   });
 
+  applyPlace();
   sync();
   startCamera();
 })();

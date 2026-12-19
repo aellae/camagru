@@ -126,3 +126,54 @@ test('multipart: malformed or abusive bodies are refused', () => {
   assert.throws(() => parseMultipart(Buffer.from(Array.from({ length: 30 }, (_, i) => part(b, `f${i}`, 'x')).join('') + `--${b}--\r\n`), b), /Too many/);
   assert.throws(() => parseMultipart(Buffer.from(part(b, 'big', 'x'.repeat(20000)) + `--${b}--\r\n`), b), /too long/);
 });
+
+// ---- overlay placement ----
+import { placeOverlay } from '../src/core/image.js';
+
+const layerOf = (w, h, fill) => {
+  const data = Buffer.alloc(w * h * 4);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) data.set(fill(x, y), (y * w + x) * 4);
+  return { width: w, height: h, data };
+};
+const at = (img, x, y) => [...img.data.subarray((y * img.width + x) * 4, (y * img.width + x) * 4 + 4)];
+
+test('placeOverlay: default placement returns the overlay untouched', () => {
+  const o = layerOf(8, 6, () => [1, 2, 3, 255]);
+  assert.equal(placeOverlay(o, { cx: 0.5, cy: 0.5, scale: 1 }), o);
+});
+
+test('placeOverlay: moves without resampling when only the centre changes', () => {
+  const o = layerOf(40, 30, (x, y) => (x >= 18 && x < 22 && y >= 13 && y < 17 ? [200, 0, 0, 255] : [0, 0, 0, 0]));
+  const moved = placeOverlay(o, { cx: 0.75, cy: 0.5, scale: 1 }); // shifted right by a quarter of the width
+  assert.deepEqual(at(moved, 30, 15), [200, 0, 0, 255]);
+  assert.deepEqual(at(moved, 20, 15), [0, 0, 0, 0]);
+});
+
+test('placeOverlay: scaling about the centre; the layer keeps the photo size; edges clip', () => {
+  const o = layerOf(40, 30, (x, y) => (x >= 15 && x < 25 && y >= 10 && y < 20 ? [10, 220, 40, 255] : [0, 0, 0, 0]));
+  const big = placeOverlay(o, { cx: 0.5, cy: 0.5, scale: 2 });
+  assert.equal(big.width, 40); assert.equal(big.height, 30);
+  assert.deepEqual(at(big, 20, 15), [10, 220, 40, 255]);
+  assert.deepEqual(at(big, 11, 15), [10, 220, 40, 255], 'the square now covers 20 px, from x=10 to 30');
+  assert.deepEqual(at(big, 5, 15), [0, 0, 0, 0]);
+  const small = placeOverlay(o, { cx: 0.5, cy: 0.5, scale: 0.5 });
+  assert.deepEqual(at(small, 20, 15), [10, 220, 40, 255]);
+  assert.deepEqual(at(small, 16, 15), [0, 0, 0, 0], 'the square shrank to 5 px');
+  const off = placeOverlay(o, { cx: 1, cy: 1, scale: 1 });
+  assert.deepEqual(at(off, 0, 0), [0, 0, 0, 0], 'moved to the corner: the old centre is empty');
+  assert.deepEqual(at(off, 39, 29), [10, 220, 40, 255], 'the square now sits in the corner and is cut off by the edge');
+  assert.equal(off.data.length, 40 * 30 * 4);
+});
+
+test('placeOverlay: no halo, a half-transparent colour keeps its colour when resampled', () => {
+  const o = layerOf(40, 30, (x) => (x < 20 ? [250, 100, 20, 128] : [0, 0, 0, 0]));
+  const s = placeOverlay(o, { cx: 0.5, cy: 0.5, scale: 1.5 });
+  for (const x of [5, 15, 19, 20, 24]) {
+    const [r, g, b, a] = at(s, x, 15);
+    if (a >= 60 && a < 255) {
+      assert.ok(Math.abs(r - 250) <= 3 && Math.abs(g - 100) <= 3 && Math.abs(b - 20) <= 3, `x=${x}: ${[r, g, b, a]}`);
+    }
+  }
+  const [r, , , a] = at(s, 15, 15);
+  assert.ok(a > 100 && r > 240);
+});

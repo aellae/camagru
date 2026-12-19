@@ -121,12 +121,59 @@ export function overlayOver(base, overlay) {
   return base;
 }
 
+export const SCALE_MIN = 0.25;
+export const SCALE_MAX = 3;
+export const DEFAULT_PLACEMENT = Object.freeze({ cx: 0.5, cy: 0.5, scale: 1 });
+
+// Returns a layer the size of the overlay with the overlay drawn at `scale`, its centre at
+// (cx, cy) given as fractions of the width and height. Parts that fall outside are cut off.
+// Colors are resampled premultiplied by alpha, so soft edges get no dark or light halo.
+export function placeOverlay(overlay, { cx, cy, scale } = DEFAULT_PLACEMENT) {
+  if (cx === 0.5 && cy === 0.5 && scale === 1) return overlay;
+  const { width: W, height: H, data } = overlay;
+  const tw = Math.max(1, Math.round(W * scale));
+  const th = Math.max(1, Math.round(H * scale));
+
+  let scaled = { width: W, height: H, data };
+  let alpha = null;
+  if (tw !== W || th !== H) {
+    const color = Buffer.alloc(data.length);
+    const a = Buffer.alloc(data.length);
+    for (let i = 0; i < data.length; i += 4) {
+      const al = data[i + 3];
+      color[i] = Math.round((data[i] * al) / 255); color[i + 1] = Math.round((data[i + 1] * al) / 255); color[i + 2] = Math.round((data[i + 2] * al) / 255);
+      a[i] = a[i + 1] = a[i + 2] = al;
+    }
+    scaled = coverResize({ width: W, height: H, data: color }, tw, th);
+    alpha = coverResize({ width: W, height: H, data: a }, tw, th).data;
+  }
+
+  const layer = { width: W, height: H, data: Buffer.alloc(W * H * 4) };
+  const left = Math.round(cx * W - tw / 2);
+  const top = Math.round(cy * H - th / 2);
+  for (let y = Math.max(0, top); y < Math.min(H, top + th); y++) {
+    for (let x = Math.max(0, left); x < Math.min(W, left + tw); x++) {
+      const s = ((y - top) * tw + (x - left)) * 4;
+      const d = (y * W + x) * 4;
+      if (alpha) {
+        const al = alpha[s];
+        if (al === 0) continue;
+        for (let c = 0; c < 3; c++) layer.data[d + c] = Math.min(255, Math.round((scaled.data[s + c] * 255) / al));
+        layer.data[d + 3] = al;
+      } else {
+        layer.data.set(data.subarray(s, s + 4), d);
+      }
+    }
+  }
+  return layer;
+}
+
 // The whole server-side pipeline: uploaded or captured PNG bytes in, finished PNG bytes out.
 // Throws PngError for anything that is not an acceptable PNG.
-export function composePhoto(pngBytes, overlay) {
+export function composePhoto(pngBytes, overlay, placement = DEFAULT_PLACEMENT) {
   const source = decodePng(pngBytes);
   flatten(source.data, [255, 255, 255]);
   const photo = coverResize(source, PHOTO_WIDTH, PHOTO_HEIGHT);
-  overlayOver(photo, overlay);
+  overlayOver(photo, placeOverlay(overlay, placement));
   return encodePng(photo, { alpha: false });
 }

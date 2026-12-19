@@ -108,6 +108,13 @@ a:hover { color: var(--ink); }
 .viewfinder__frame { position: relative; aspect-ratio: 4 / 3; border: 4px double var(--ink); background: #2a1f16; overflow: hidden; }
 .viewfinder video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; transform: scaleX(-1); }
 .viewfinder img { position: absolute; inset: 0; width: 100%; height: 100%; }
+.viewfinder img#overlay-preview { inset: auto; left: 50%; top: 50%; width: 100%; height: auto; transform: translate(-50%, -50%); cursor: grab; touch-action: none; user-select: none; -webkit-user-drag: none; }
+.viewfinder img#overlay-preview:active { cursor: grabbing; }
+.viewfinder img#overlay-preview:focus-visible { outline: 3px solid var(--red); outline-offset: -3px; }
+.placer { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; font: 13px var(--type); }
+.placer label { letter-spacing: 1px; text-transform: uppercase; }
+.placer input[type=range] { flex: 1 1 160px; min-height: 44px; accent-color: var(--red); }
+.placer output { min-width: 4ch; }
 .viewfinder__status {
   position: absolute; left: 50%; bottom: 14px; transform: translateX(-50%); margin: 0; max-width: calc(100% - 24px);
   background: var(--red); color: #fff; font: 13px/1.4 var(--type); padding: 8px 14px; text-align: center;
