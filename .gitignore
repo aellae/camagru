@@ -10,3 +10,8 @@ storage/uploads/*
 node_modules/
 .DS_Store
 *.log
+
+# browser tests
+e2e/.auth/
+e2e/test-results/
+e2e/playwright-report/

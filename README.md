@@ -35,6 +35,15 @@ npm test   # node:test, no dependencies, 164 tests
 
 Covers HTML escaping, routing, schema, sessions and CSRF, SMTP, accounts, the PNG decoder and encoder (all color types and depths, interlacing, hostile files), the image pipeline, uploads, gallery, likes, comments, and a security suite (SQL injection, traversal, throttling, headers, authorization).
 
+### Browser tests (Playwright)
+
+```sh
+cd e2e && npm install && npm run install-browsers   # once
+npm test
+```
+
+They live in `e2e/` with their own `package.json`, so the app itself keeps zero dependencies. `e2e/server.mjs` starts the real app on a throwaway database with a fake mail server, and Chromium runs with a fake camera. They cover the studio flow (steps, capture, timer, upload preview, overlay placement, two-step delete), night edition, password fields, a phone-sized layout, and that no page logs console errors or calls a third-party host.
+
 ## Layout
 
 ```

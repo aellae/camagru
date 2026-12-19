@@ -1,0 +1,111 @@
+import { test, expect } from '@playwright/test';
+import { join } from 'node:path';
+
+const pick = (page, name) => page.locator('label.overlay', { hasText: name }).click();
+const PNG = join(import.meta.dirname, '..', '..', 'assets', 'overlays', 'border.png');
+
+test('studio guides the order: overlay first, then the shutter unlocks', async ({ page }) => {
+  await page.goto('/studio');
+  const capture = page.locator('#capture');
+  await expect(capture).toBeDisabled();
+  await expect(page.locator('#capture-hint')).toHaveText('Choose an overlay first.');
+
+  await pick(page, 'Top hat');
+  await expect(page.locator('#overlay-preview')).toBeVisible();
+  await expect(page.locator('#placer')).toBeVisible();
+  await expect(capture).toBeEnabled(); // the fake camera is running
+  await expect(page.locator('#capture-hint')).toHaveText('Ready when you are.');
+});
+
+test('taking a photo shows the result card, and the photo is in the gallery', async ({ page }) => {
+  await page.goto('/studio');
+  await pick(page, 'Moustache');
+  await expect(page.locator('#capture')).toBeEnabled();
+  await page.locator('#capture').click();
+
+  await expect(page.locator('#result')).toBeVisible();
+  await expect(page.locator('#result-img')).toHaveJSProperty('complete', true);
+  await expect(page.locator('#shots .shot')).toHaveCount(1);
+  await expect(page.locator('#photo-count')).toHaveText('1');
+
+  await page.getByRole('link', { name: 'View in the gallery' }).click();
+  await expect(page).toHaveURL(/\/gallery\/\d+$/);
+
+  await page.goto('/studio');
+  await expect(page.locator('#shots .shot')).toHaveCount(1);
+});
+
+test('the 3-second timer counts down before it shoots', async ({ page }) => {
+  await page.goto('/studio');
+  await pick(page, 'Spectacles');
+  await page.getByLabel('3-second timer').check();
+  await page.locator('#capture').click();
+  await expect(page.locator('#countdown')).toBeVisible();
+  await expect(page.locator('#capture')).toBeDisabled();
+  await expect(page.locator('#result')).toBeVisible({ timeout: 10_000 });
+});
+
+test('delete takes two presses, and Cancel backs out', async ({ page }) => {
+  await page.goto('/studio');
+  const shots = page.locator('#shots .shot');
+  const before = await shots.count();
+  expect(before).toBeGreaterThan(0);
+
+  page.on('dialog', (dialog) => { throw new Error(`unexpected dialog: ${dialog.message()}`); });
+  const first = shots.first();
+  await first.getByRole('button', { name: 'Delete' }).click();
+  await expect(first.getByRole('button', { name: 'Really delete?' })).toBeVisible();
+  await first.getByRole('button', { name: 'Cancel' }).click();
+  await expect(first.getByRole('button', { name: 'Delete' })).toBeVisible();
+  await expect(shots).toHaveCount(before);
+
+  await first.getByRole('button', { name: 'Delete' }).click();
+  await first.getByRole('button', { name: 'Really delete?' }).click();
+  await expect(shots).toHaveCount(before - 1);
+});
+
+test('upload shows the picture in the viewfinder, with the overlay on it, then files it', async ({ page }) => {
+  await page.goto('/studio');
+  await expect(page.locator('#upload-send')).toBeDisabled();
+  await pick(page, 'Cat ears');
+  await page.locator('#image').setInputFiles(PNG);
+
+  await expect(page.locator('#upload-preview')).toBeVisible();
+  await expect(page.locator('#camera')).toBeHidden();
+  await expect(page.locator('#capture')).toBeDisabled();
+  await expect(page.locator('#upload-clear')).toBeVisible();
+
+  await page.locator('#upload-clear').click();
+  await expect(page.locator('#camera')).toBeVisible();
+  await expect(page.locator('#upload-preview')).toBeHidden();
+
+  await page.locator('#image').setInputFiles(PNG);
+  const before = await page.locator('#shots .shot').count();
+  await page.locator('#upload-send').click();
+  await expect(page.locator('#result')).toBeVisible();
+  await expect(page.locator('#shots .shot')).toHaveCount(before + 1);
+});
+
+test('the overlay can be moved and resized from the keyboard and slider, and reset', async ({ page }) => {
+  await page.goto('/studio');
+  await pick(page, 'Border');
+  const overlay = page.locator('#overlay-preview');
+  await expect(overlay).toBeVisible();
+  await page.locator('#overlay-size').fill('150');
+  await expect(page.locator('#place-scale')).toHaveValue('1.5');
+  await overlay.focus();
+  await page.keyboard.press('ArrowLeft');
+  await expect(page.locator('#place-cx')).toHaveValue('0.48');
+  await page.getByRole('button', { name: 'Centre it' }).click();
+  await expect(page.locator('#place-cx')).toHaveValue('0.5');
+  await expect(page.locator('#place-scale')).toHaveValue('1');
+});
+
+test('phone layout: the viewfinder starts on the first screen', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/studio');
+  await expect(page.locator('.deck')).toBeHidden();
+  const box = await page.locator('.viewfinder__frame').boundingBox();
+  expect(box.width).toBeLessThanOrEqual(390);
+  expect(box.y).toBeLessThan(844);
+});

@@ -22,6 +22,8 @@ export function layout({ ctx, title, body, active = '', scripts = [], head = '' 
 <title>${title} | The Camagru Gazette</title>
 <link rel="preload" href="/fonts/old-standard-tt-400.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/css/fonts.css">
+<meta name="color-scheme" content="light dark">
+<script src="/js/theme.js"></script>
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="/css/style.css">
 ${head}

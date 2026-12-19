@@ -5,3 +5,4 @@ design
 node_modules
 *.pdf
 *.md
+e2e
