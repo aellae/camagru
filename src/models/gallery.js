@@ -40,8 +40,14 @@ export const memberStats = (db, userId) => db.get(
 export const find = (db, viewerId, id) => db.get(`${CARD} WHERE i.id = ?`, viewerId ?? 0, id);
 
 export const commentsFor = (db, imageId) =>
-  db.all(`SELECT c.id, c.body, c.created_at, u.username FROM comments c JOIN users u ON u.id = c.user_id
+  db.all(`SELECT c.id, c.user_id, c.body, c.created_at, u.username FROM comments c JOIN users u ON u.id = c.user_id
           WHERE c.image_id = ? ORDER BY c.created_at ASC, c.id ASC`, imageId);
+
+export const commentOwner = (db, imageId, commentId) =>
+  db.get('SELECT c.user_id AS author_id, i.user_id AS photo_owner_id FROM comments c JOIN images i ON i.id = c.image_id WHERE c.id = ? AND c.image_id = ?', commentId, imageId);
+
+export const deleteComment = (db, imageId, commentId) =>
+  db.run('DELETE FROM comments WHERE id = ? AND image_id = ?', commentId, imageId);
 
 export const like = (db, userId, imageId) => db.run('INSERT OR IGNORE INTO likes (user_id, image_id) VALUES (?, ?)', userId, imageId);
 export const unlike = (db, userId, imageId) => db.run('DELETE FROM likes WHERE user_id = ? AND image_id = ?', userId, imageId);

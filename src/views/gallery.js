@@ -163,7 +163,7 @@ ${shareLinks(ctx, p)}
 <section class="comments" id="comments" aria-labelledby="comments-title">
 <p class="kicker">Readers Write</p>
 <h2 id="comments-title">Letters to the Editor (<span id="comment-count">${comments.length}</span>)</h2>
-<ul class="letters" id="letters">${comments.map((c) => html`<li class="letter"><p class="letter__body">${c.body}</p><p class="letter__by">&mdash; <strong>${c.username}</strong>, <time datetime="${c.created_at}">${when(c.created_at)}</time></p></li>`)}</ul>
+<ul class="letters" id="letters">${comments.map((c) => html`<li class="letter"><p class="letter__body">${c.body}</p><p class="letter__by">&mdash; <strong>${c.username}</strong>, <time datetime="${c.created_at}">${when(c.created_at)}</time>${ctx.user && (ctx.user.id === c.user_id || ctx.user.id === p.user_id) ? html` <form class="letter__delete" action="/gallery/${p.id}/comments/${c.id}/delete" method="post" data-delete-comment>${csrfField(ctx)}<button type="submit">Delete</button></form>` : ''}</p></li>`)}</ul>
 <p class="side__empty" id="no-letters"${comments.length ? ' hidden' : ''}>No letters yet. The editor awaits your thoughts.</p>
 ${ctx.user
     ? html`<form class="form" id="comment-form" action="/gallery/${p.id}/comments" method="post">${csrfField(ctx)}

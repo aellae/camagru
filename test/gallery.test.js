@@ -341,3 +341,22 @@ test('most applauded: shows the viewer\'s own like state, so the buttons work fr
   assert.match(slot((await app.browser().request('/')).text), /Sign in to applaud/);
   await app.stop();
 });
+
+test('comments can be deleted by their author or the photo owner, nobody else', async () => {
+  const app = await startAccountApp();
+  const owner = await member(app, 'mira_k');
+  const [photo] = seed(app, 'mira_k', 1);
+  const ann = await member(app, 'ann_b');
+  const bob = await member(app, 'bob_c');
+  const page = `/gallery/${photo}`;
+  const add = async (b, body) => { await post(b, page, `${page}/comments`, { body }); return app.db.get('SELECT MAX(id) AS id FROM comments').id; };
+  const c1 = await add(ann, 'one');
+  const c2 = await add(ann, 'two');
+  assert.match((await ann.request(page)).text, new RegExp(`comments/${c1}/delete`));
+  assert.doesNotMatch((await bob.request(page)).text, /\/delete/, 'strangers see no delete button');
+  assert.equal((await post(bob, page, `${page}/comments/${c1}/delete`)).status, 404);
+  assert.equal((await post(ann, page, `${page}/comments/${c1}/delete`)).status, 303);
+  assert.equal((await post(owner, page, `${page}/comments/${c2}/delete`)).status, 303);
+  assert.equal(app.db.get('SELECT COUNT(*) AS n FROM comments').n, 0);
+  await app.stop();
+});

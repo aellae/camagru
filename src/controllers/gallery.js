@@ -145,8 +145,23 @@ export async function comment(ctx) {
   if (wantsJson(ctx.req)) {
     const saved = gallery.commentsFor(ctx.db, id);
     const mine = saved.find((c) => c.id === commentId);
-    return sendJson(ctx.res, 201, { comment: { id: mine.id, username: mine.username, body: mine.body, createdAt: mine.created_at, when: when(mine.created_at) }, count: saved.length });
+    return sendJson(ctx.res, 201, { comment: { id: mine.id, imageId: id, username: mine.username, body: mine.body, createdAt: mine.created_at, when: when(mine.created_at) }, count: saved.length });
   }
   ctx.sessions.setFlash(ctx, { kind: 'ok', text: 'Your comment has been published.' });
+  redirect(ctx.res, `/gallery/${id}#comments`);
+}
+
+// A comment can be removed by whoever wrote it or by the owner of the photograph it sits under.
+// Anyone else gets the same answer as for a comment that does not exist.
+export function deleteComment(ctx) {
+  if (needMember(ctx)) return;
+  const id = existing(ctx);
+  if (!ID.test(ctx.params.commentId)) throw notFound();
+  const commentId = Number(ctx.params.commentId);
+  const row = gallery.commentOwner(ctx.db, id, commentId);
+  if (!row || (row.author_id !== ctx.user.id && row.photo_owner_id !== ctx.user.id)) throw notFound();
+  gallery.deleteComment(ctx.db, id, commentId);
+  if (wantsJson(ctx.req)) return sendJson(ctx.res, 200, { count: gallery.commentsFor(ctx.db, id).length });
+  ctx.sessions.setFlash(ctx, { kind: 'ok', text: 'The comment is deleted.' });
   redirect(ctx.res, `/gallery/${id}#comments`);
 }

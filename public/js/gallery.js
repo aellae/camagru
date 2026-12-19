@@ -39,6 +39,17 @@
         .then(function (state) { showLike(form, state); })
         .catch(function () { form.submit(); }) // anything odd: fall back to the plain form
         .then(function () { button.disabled = false; });
+    } else if (form.hasAttribute('data-delete-comment')) {
+      event.preventDefault();
+      if (!window.confirm('Delete this comment?')) return;
+      var item = form.closest('.letter');
+      window.ajaxForm(form)
+        .then(function (result) {
+          item.remove();
+          document.getElementById('comment-count').textContent = String(result.count);
+          document.getElementById('no-letters').hidden = result.count > 0;
+        })
+        .catch(function () { form.submit(); });
     } else if (form.id === 'comment-form') {
       event.preventDefault();
       var box = form.elements.body;
@@ -82,6 +93,23 @@
     by.appendChild(name);
     by.appendChild(document.createTextNode(', '));
     by.appendChild(time);
+    // You wrote it, so you can delete it: reuse the page's CSRF token and the comment form's photo path.
+    var csrf = document.querySelector('#comment-form [name=_csrf]');
+    var photoPath = document.getElementById('comment-form').getAttribute('action').replace(/\/comments$/, '');
+    if (csrf && c.id) {
+      var del = document.createElement('form');
+      del.className = 'letter__delete';
+      del.method = 'post';
+      del.action = photoPath + '/comments/' + c.id + '/delete';
+      del.setAttribute('data-delete-comment', '');
+      var token = document.createElement('input');
+      token.type = 'hidden'; token.name = '_csrf'; token.value = csrf.value;
+      var btn = document.createElement('button');
+      btn.type = 'submit'; btn.textContent = 'Delete';
+      del.appendChild(token); del.appendChild(btn);
+      by.appendChild(document.createTextNode(' '));
+      by.appendChild(del);
+    }
     li.appendChild(body);
     li.appendChild(by);
     document.getElementById('letters').appendChild(li);

@@ -186,6 +186,9 @@ a:hover { color: var(--ink); }
 .letters { list-style: none; margin: 0 0 8px; padding: 0; }
 .letter { padding: 12px 0; border-bottom: 1px dotted var(--ink); }
 .letter__body { margin: 0 0 4px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.letter__delete { display: inline; margin: 0; }
+.letter__delete button { min-height: 44px; min-width: 44px; border: 0; background: transparent; color: var(--del); font: 12px var(--type); text-decoration: underline; cursor: pointer; }
+.letter__delete button:hover { color: var(--ink); }
 .letter__by { margin: 0; font: 13px var(--type); color: var(--muted); }
 .field textarea { font: inherit; padding: 8px; border: 1.5px solid var(--ink); background: var(--field); color: var(--ink); resize: vertical; }
 .ajax-msg { margin: 0; font: 14px var(--type); color: var(--muted); }

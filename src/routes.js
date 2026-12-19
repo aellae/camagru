@@ -13,6 +13,7 @@ export function registerRoutes(router) {
   router.post('/gallery/:id/like', gallery.like);
   router.post('/gallery/:id/unlike', gallery.unlike);
   router.post('/gallery/:id/comments', gallery.comment);
+  router.post('/gallery/:id/comments/:commentId/delete', gallery.deleteComment);
   router.get('/health', health);
 
   router.get('/register', auth.registerForm).post('/register', auth.registerSubmit);
