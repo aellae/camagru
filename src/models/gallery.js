@@ -16,6 +16,18 @@ export const page = (db, viewerId, number, authorId = null) =>
   db.all(`${CARD} ${authorId === null ? '' : 'WHERE i.user_id = ?'} ORDER BY i.created_at DESC, i.id DESC LIMIT ? OFFSET ?`,
     viewerId ?? 0, ...(authorId === null ? [] : [authorId]), PER_PAGE, (number - 1) * PER_PAGE);
 
+export const TOP_LIMIT = 3;
+const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
+
+// The photographs that received the most likes in the last seven days (only likes given in that
+// window count), ties broken by the newer photograph. Photographs with no recent like are left out.
+export const mostApplauded = (db, viewerId, now = Date.now()) =>
+  db.all(
+    `SELECT c.*, (SELECT COUNT(*) FROM likes w WHERE w.image_id = c.id AND w.created_at >= ?) AS week
+       FROM (${CARD}) c WHERE week > 0 ORDER BY week DESC, c.created_at DESC, c.id DESC LIMIT ?`,
+    new Date(now - WEEK_MS).toISOString(), viewerId ?? 0, TOP_LIMIT,
+  );
+
 // A member's public face: only verified accounts have one. Email and the like are never included.
 export const memberByName = (db, username) =>
   db.get('SELECT id, username, created_at FROM users WHERE username = ? AND verified = 1', username);

@@ -105,7 +105,7 @@ A bonus counts only if it is useful, fully functional, technically sound and coh
 - [x] **Sepia / wire-photo / halftone "print" filters** applied server-side to the final image (done: `src/core/filters.js`) (medium). Reuses the PNG pipeline
 - [x] **Photo headlines** (done: set at capture or edited later by the owner, 80 characters, escaped everywhere) (easy). The author writes a newspaper-style headline, stored in the DB and escaped on output
 - [x] **Public profile pages** (done: `/u/:username`, paginated with infinite scroll, stats, linked from every byline) (easy): "All photographs by mira_k"
-- [ ] **"Most applauded this week"** front-page slot (easy to medium)
+- [x] **"Most applauded this week"** front-page slot (done: top 3 by likes given in the last 7 days, first page only) (easy to medium)
 
 ### Tier 3: hard or optional
 - [ ] **Animated GIF** output (hard, Node only). Capture several frames, write your own GIF encoder (LZW) in plain Node. Only attempt with time to spare

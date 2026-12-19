@@ -271,3 +271,73 @@ test('sharing: a username cannot break out of the meta tags', async () => {
   assert.match(text, /&quot;&gt;&lt;script&gt;/);
   await app.stop();
 });
+
+// ---- most applauded this week ----
+import { mostApplauded } from '../src/models/gallery.js';
+
+async function users(app, names) {
+  const out = [];
+  for (const n of names) out.push(await member(app, n));
+  return out.map((b, i) => ({ b, id: idOf(app, names[i]) }));
+}
+const likeAt = (app, userId, imageId, iso) => app.db.run('INSERT INTO likes (user_id, image_id, created_at) VALUES (?, ?, ?)', userId, imageId, iso);
+const daysAgo = (d, extraMs = 0) => new Date(Date.now() - d * 86_400_000 + extraMs).toISOString();
+
+test('most applauded: counts only likes from the last 7 days, ranks by them, newest wins ties, max 3', async () => {
+  const app = await startAccountApp();
+  const [owner, ...fans] = await users(app, ['mira_k', 'fan_a', 'fan_b', 'fan_c', 'fan_d']);
+  const [p1, p2, p3, p4, p5] = seed(app, 'mira_k', 5); // p5 is the newest
+  // p1: 3 recent likes. p2: 1 recent like, plus 3 old ones that must not count. p3: 2 recent. p4: 1 recent. p5: only old likes.
+  for (const f of fans.slice(0, 3)) likeAt(app, f.id, p1, daysAgo(1));
+  likeAt(app, fans[0].id, p2, daysAgo(2));
+  for (const f of fans.slice(1, 4)) likeAt(app, f.id, p2, daysAgo(7, -60_000)); // just outside the window
+  likeAt(app, fans[0].id, p3, daysAgo(0)); likeAt(app, fans[1].id, p3, daysAgo(3));
+  likeAt(app, fans[2].id, p4, daysAgo(6, 3_600_000)); // just inside the window
+  likeAt(app, fans[0].id, p5, daysAgo(30));
+
+  const top = mostApplauded(app.db, null);
+  assert.deepEqual(top.map((r) => [r.id, r.week]), [[p1, 3], [p3, 2], [p4, 1]], 'p2 and p4 tie on one recent like: newer p4 wins; only 3 shown');
+  assert.equal(top.every((r) => r.week > 0), true);
+  assert.ok(!top.some((r) => r.id === p5), 'a photograph with only old likes is not listed');
+
+  const page = (await app.browser().request('/')).text;
+  assert.match(page, /Most Applauded This Week/);
+  assert.match(page, /No\. 1 &middot; 3 likes this week/);
+  assert.match(page, /No\. 3 &middot; 1 like this week/);
+  assert.equal((page.match(/<li class="applauded__item"/g) || []).length, 3);
+  assert.ok(page.indexOf(`id="top-${p1}"`) < page.indexOf(`id="top-${p3}"`));
+  const ids = [...page.matchAll(/ id="([^"]+)"/g)].map((m) => m[1]);
+  assert.equal(new Set(ids).size, ids.length, 'no duplicate element ids on the page');
+  assert.ok(page.includes(`id="photo-${p1}"`), 'still listed in the normal grid too');
+  void owner;
+  await app.stop();
+});
+
+test('most applauded: hidden when nothing was liked recently, on later pages, in scroll JSON and on member pages', async () => {
+  const app = await startAccountApp();
+  const [, fan] = await users(app, ['mira_k', 'fan_a']);
+  const ids = seed(app, 'mira_k', PER_PAGE + 1);
+  const anon = app.browser();
+  assert.doesNotMatch((await anon.request('/')).text, /Most Applauded/, 'no likes at all');
+  likeAt(app, fan.id, ids[0], daysAgo(10));
+  assert.doesNotMatch((await anon.request('/')).text, /Most Applauded/, 'only an old like');
+
+  likeAt(app, fan.id, ids[1], daysAgo(1));
+  assert.match((await anon.request('/')).text, /Most Applauded/);
+  assert.doesNotMatch((await anon.request('/?page=2')).text, /Most Applauded/, 'first page only');
+  assert.doesNotMatch((await anon.request('/u/mira_k')).text, /Most Applauded/);
+  const json = JSON.parse((await anon.request('/?page=1', { headers: { accept: 'application/json' } })).text);
+  assert.doesNotMatch(json.html, /applauded/);
+  await app.stop();
+});
+
+test('most applauded: shows the viewer\'s own like state, so the buttons work from the slot', async () => {
+  const app = await startAccountApp();
+  const [, fan] = await users(app, ['mira_k', 'fan_a']);
+  const [id] = seed(app, 'mira_k', 1);
+  likeAt(app, fan.id, id, daysAgo(1));
+  const slot = (html) => html.slice(html.indexOf('applauded__list'), html.indexOf('</section>', html.indexOf('applauded__list')));
+  assert.match(slot((await fan.b.request('/')).text), new RegExp(`/gallery/${id}/unlike`));
+  assert.match(slot((await app.browser().request('/')).text), /Sign in to like/);
+  await app.stop();
+});

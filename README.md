@@ -95,6 +95,7 @@ Done:
 - **Printing processes:** sepia, black-and-white wire photo, and a newspaper halftone (a 45 degree grid of ink dots whose size follows the shading). They are applied on the server to the finished photograph (`src/core/filters.js`). The live view approximates them with CSS filters.
 - **Headlines:** an optional newspaper-style headline (up to 80 characters) on each photograph. Set it in the studio or edit it later from the photograph page (owner only). It shows on cards, the photograph page, the browser title and the share previews, always escaped.
 - **Public profile pages:** `/u/<username>` lists everything one member has published, newest first, with their photo, like and comment counts. Every byline links to it. Only confirmed members have a page, and no private data is shown.
+- **Most applauded this week:** the top of the front page shows the three photographs that received the most likes in the last seven days (only likes given in that window count; ties go to the newer photograph). It is hidden when nothing was liked this week, and appears on the first page only.
 - **Social sharing** on each photograph page: share links for X, Facebook, WhatsApp and email, a copy-link field, the device share sheet where available, and Open Graph tags so shared links show the photo. No third-party scripts are loaded.
 
 Ideas not done are in `ROADMAP.md`, Phase 7.

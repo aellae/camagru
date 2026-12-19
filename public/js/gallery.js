@@ -6,7 +6,13 @@
   function plural(n, word) { return n + ' ' + word + (n === 1 ? '' : 's'); }
 
   // The like button flips between Like and Unlike, and the form points at the opposite action.
-  function showLike(form, state) {
+  // A photograph can appear twice on the front page (weekly slot and list), so every copy is updated.
+  function showLike(clicked, state) {
+    var copies = document.querySelectorAll('form[data-like][data-photo="' + clicked.dataset.photo + '"]');
+    for (var i = 0; i < copies.length; i++) showOneLike(copies[i], state);
+  }
+
+  function showOneLike(form, state) {
     var button = form.querySelector('button');
     button.textContent = state.liked ? 'Unlike' : 'Like';
     button.classList.toggle('like__btn--on', state.liked);

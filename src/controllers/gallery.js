@@ -39,7 +39,11 @@ function listing(ctx, { base, authorId = null, render }) {
 }
 
 // "/" and "/?page=N": the public front page.
-export const home = (ctx) => listing(ctx, { base: '/', render: (data) => galleryPage(ctx, data) });
+export const home = (ctx) => listing(ctx, {
+  base: '/',
+  // The weekly slot sits on the first page only.
+  render: (data) => galleryPage(ctx, { ...data, applauded: data.number === 1 ? gallery.mostApplauded(ctx.db, ctx.user?.id) : [] }),
+});
 
 // "/u/:username": everything one member has published.
 export function member(ctx) {

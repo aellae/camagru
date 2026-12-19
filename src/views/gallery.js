@@ -7,13 +7,13 @@ const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
 
 // Like or unlike button for signed-in users; a sign-in prompt for visitors.
 const likeControl = (ctx, p, back) => ctx.user
-  ? html`<form action="/gallery/${p.id}/${p.liked ? 'unlike' : 'like'}" method="post" class="like" data-like>${csrfField(ctx)}<input type="hidden" name="back" value="${back}"><button class="like__btn${p.liked ? ' like__btn--on' : ''}" type="submit" aria-pressed="${p.liked ? 'true' : 'false'}">${p.liked ? 'Unlike' : 'Like'}</button></form>`
+  ? html`<form action="/gallery/${p.id}/${p.liked ? 'unlike' : 'like'}" method="post" class="like" data-like data-photo="${p.id}">${csrfField(ctx)}<input type="hidden" name="back" value="${back}"><button class="like__btn${p.liked ? ' like__btn--on' : ''}" type="submit" aria-pressed="${p.liked ? 'true' : 'false'}">${p.liked ? 'Unlike' : 'Like'}</button></form>`
   : html`<a class="like__login" href="/login">Sign in to like</a>`;
 
 const byline = (p) => html`By <a href="/u/${p.username}"><strong>${p.username}</strong></a>`;
 const altOf = (p) => p.headline ? `${p.headline}, photograph by ${p.username}` : `Photograph by ${p.username}, ${when(p.created_at)}`;
 
-const card = (ctx, p, back) => html`<article class="plate" id="photo-${p.id}">
+const card = (ctx, p, back, idPrefix = 'photo') => html`<article class="plate" id="${idPrefix}-${p.id}">
 ${p.headline ? html`<h2 class="plate__title"><a href="/gallery/${p.id}">${p.headline}</a></h2>` : ''}
 <a href="/gallery/${p.id}"><img src="/photos/${p.filename}" width="320" height="240" loading="lazy" alt="${altOf(p)}"></a>
 <div class="plate__bar">
@@ -42,10 +42,18 @@ ${pager(base, number, pages)}
 
 export const cardsOnly = (ctx, photos, base, number) => String(html`${photos.map((p) => card(ctx, p, backOf(base, number)))}`);
 
-export const galleryPage = (ctx, { photos, number, pages, total }) => layout({
+// "Most Applauded This Week": the photographs liked most in the last seven days.
+const applauded = (ctx, top) => top.length === 0 ? '' : html`<section class="applauded" aria-labelledby="applauded-title">
+<h2 id="applauded-title">Most Applauded This Week</h2>
+<ol class="applauded__list">${top.map((p, i) => html`<li class="applauded__item"><p class="applauded__rank">No. ${i + 1} &middot; ${p.week === 1 ? '1 like' : `${p.week} likes`} this week</p>${card(ctx, p, '/', 'top')}</li>`)}</ol>
+</section>`;
+
+export const galleryPage = (ctx, { photos, number, pages, total, applauded: top = [] }) => layout({
   ctx, active: 'gallery', scripts: ['/js/ajax.js', '/js/gallery.js'], title: number > 1 ? `Gallery, page ${number}` : 'Gallery',
   body: html`<h1 class="headline">The Public Gallery</h1>
 <p class="deck">${total ? `${plural(total, 'photograph')} on file, newest first.` : 'The presses are quiet. Be the first to publish a photograph.'}${ctx.user ? '' : ' Sign in to like and comment.'}</p>
+${applauded(ctx, top)}
+${top.length ? html`<h2 class="section-title">Latest Editions</h2>` : ''}
 ${grid(ctx, { photos, number, pages, base: '/' })}`,
 });
 
