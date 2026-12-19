@@ -68,7 +68,12 @@
     var overlay = selectedOverlay();
     preview.hidden = !overlay;
     placer.hidden = !overlay;
-    if (overlay) preview.src = '/overlays/' + overlay.value + '.png';
+    if (overlay && preview.dataset.id !== overlay.value) {
+      preview.dataset.id = overlay.value;
+      preview.src = '/overlays/' + overlay.value + '.png';
+      place = { cx: Number(overlay.dataset.cx) || 0.5, cy: Number(overlay.dataset.cy) || 0.5, scale: Number(overlay.dataset.scale) || 1 };
+      applyPlace();
+    }
     var picked = !!uploadUrl;
     video.hidden = picked;
     uploadPreview.hidden = !picked;
@@ -230,8 +235,9 @@
   preview.addEventListener('pointerup', endPointer);
   preview.addEventListener('pointercancel', endPointer);
 
-  // Mouse wheel over the overlay resizes it.
+  // The wheel scrolls the page as usual; it resizes the overlay only while Ctrl is held.
   preview.addEventListener('wheel', function (event) {
+    if (!event.ctrlKey) return;
     event.preventDefault();
     place.scale *= event.deltaY < 0 ? 1.05 : 1 / 1.05;
     applyPlace();
@@ -260,7 +266,8 @@
   });
 
   resetButton.addEventListener('click', function () {
-    place = { cx: 0.5, cy: 0.5, scale: 1 };
+    var overlay = selectedOverlay();
+    place = overlay ? { cx: Number(overlay.dataset.cx) || 0.5, cy: Number(overlay.dataset.cy) || 0.5, scale: Number(overlay.dataset.scale) || 1 } : { cx: 0.5, cy: 0.5, scale: 1 };
     applyPlace();
   });
 
@@ -328,6 +335,7 @@
     bar.appendChild(del);
     item.appendChild(img);
     item.appendChild(bar);
+    item.classList.add('shot--new');
     list.insertBefore(item, list.firstChild);
     count.textContent = String(list.children.length);
     empty.hidden = true;
@@ -339,6 +347,8 @@
 
   function showResult(photo) {
     resultImg.src = photo.url;
+    var fresh = list.querySelector('.shot--new');
+    if (fresh) setTimeout(function () { fresh.classList.remove('shot--new'); }, 4000);
     resultView.href = '/gallery/' + photo.id;
     result.hidden = false;
     result.scrollIntoView({ behavior: reducedMotion() ? 'auto' : 'smooth', block: 'center' });

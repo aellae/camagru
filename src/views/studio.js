@@ -29,7 +29,7 @@ ${csrfField(ctx)}
 <fieldset class="catalogue step">
 <legend><span class="step__no">1</span> Choose an overlay</legend>
 <div class="catalogue__grid">
-${overlays.map((o) => html`<label class="overlay"><input type="radio" name="overlay" value="${o.id}" required><span class="overlay__thumb"><img src="/overlays/${o.id}.png" width="160" height="120" alt=""></span><span class="overlay__name">${o.name}</span></label>`)}
+${overlays.map((o) => html`<label class="overlay"><input type="radio" name="overlay" value="${o.id}" data-cx="${o.place.cx}" data-cy="${o.place.cy}" data-scale="${o.place.scale}" required><span class="overlay__thumb"><img src="/overlays/${o.id}.png" width="160" height="120" alt=""></span><span class="overlay__name">${o.name}</span></label>`)}
 </div>
 </fieldset>
 <section class="step" aria-labelledby="step-look">
@@ -54,7 +54,7 @@ ${[['none', 'Plain'], ['sepia', 'Sepia'], ['mono', 'Wire photo'], ['halftone', '
 <video id="camera" autoplay playsinline muted disablepictureinpicture></video>
 <img id="upload-preview" alt="Your uploaded picture" hidden>
 <img id="overlay-preview" alt="Overlay. Drag to move it. Use the arrow keys to move and plus or minus to resize." hidden width="640" height="480" tabindex="0">
-<p class="viewfinder__hint" id="drag-hint" hidden>Drag the overlay to move it. Pinch or use the slider to resize.</p>
+<p class="viewfinder__hint" id="drag-hint" hidden>Drag the overlay onto your head or face. Pinch or use the slider to resize.</p>
 <p class="viewfinder__count" id="countdown" aria-hidden="true" hidden></p>
 <div class="viewfinder__flash" id="flash" aria-hidden="true"></div>
 <p class="viewfinder__status" id="status" role="status" aria-live="polite">Starting the camera&hellip;</p>
@@ -63,13 +63,14 @@ ${[['none', 'Plain'], ['sepia', 'Sepia'], ['mono', 'Wire photo'], ['halftone', '
 <label for="overlay-size">Overlay size</label>
 <input type="range" id="overlay-size" min="25" max="300" step="5" value="100">
 <output id="overlay-size-out" for="overlay-size">100%</output>
-<button type="button" class="btn" id="overlay-reset">Centre it</button>
+<button type="button" class="btn" id="overlay-reset">Reset position</button>
 </div>
 <div class="shutter">
 <button type="button" id="capture" class="btn btn--primary" disabled>Take photo</button>
 <button type="button" class="btn" id="flip" hidden>Switch camera</button>
 <label class="shutter__timer"><input type="checkbox" id="timer"> 3-second timer</label>
 <p class="shutter__hint" id="capture-hint">Choose an overlay to begin.</p>
+<p class="shutter__notice">Your photograph will be published in the public gallery.</p>
 </div>
 </figure>
 </section>
@@ -82,7 +83,7 @@ ${[['none', 'Plain'], ['sepia', 'Sepia'], ['mono', 'Wire photo'], ['halftone', '
 </div>
 </section>
 <section class="upload" id="upload-card" aria-labelledby="upload-title">
-<div class="upload__text"><strong id="upload-title">No webcam? Upload a picture</strong><span>Choose an overlay first, then pick a PNG: it appears in the viewfinder with the overlay on it.</span></div>
+<div class="upload__text"><strong id="upload-title">Or upload a picture</strong><span>Choose an overlay first, then pick a PNG: it appears in the viewfinder with the overlay on it.</span></div>
 <div class="upload__row"><label class="btn filebtn" for="image">Choose PNG file</label><input class="filebtn__input" type="file" id="image" name="image" accept="image/png"><span class="upload__name" id="upload-name">No file chosen</span><button type="submit" class="btn" id="upload-send">Upload</button><button type="button" class="btn" id="upload-clear" hidden>Use the camera instead</button></div>
 <p class="field__hint">PNG only, up to 8 MB. It is cropped to 4:3 and the overlay is added on the server.</p>
 </section>

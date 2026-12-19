@@ -54,7 +54,7 @@ export function layout({ ctx, title, body, active = '', scripts = [], head = '' 
       <form action="/logout" method="post" class="inline">${csrfField(ctx)}<button class="nav__button" type="submit">Log out</button></form>`
     : html`${link('/login', 'Sign in', active, 'login')}${link('/register', 'Subscribe', active, 'register')}`;
 
-  const wide = !['login', 'register', 'studio'].includes(active);
+  const wide = active !== 'studio';
   const side = wide ? rails(user) : null;
 
   return html`<!doctype html>
@@ -70,7 +70,7 @@ export function layout({ ctx, title, body, active = '', scripts = [], head = '' 
 ${head}
 </head>
 <body class="page--${active || 'plain'}">
-<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+<svg class="svgdefs" width="0" height="0" aria-hidden="true" focusable="false">
   <filter id="rough" x="-2%" y="-2%" width="104%" height="104%"><feTurbulence type="fractalNoise" baseFrequency=".04" numOctaves="2" seed="3" result="t"/><feDisplacementMap in="SourceGraphic" in2="t" scale="1.5"/></filter>
   <filter id="newsprint" x="0" y="0" width="100%" height="100%" color-interpolation-filters="sRGB">
     <feColorMatrix type="matrix" values=".33 .59 .11 0 0  .33 .59 .11 0 0  .33 .59 .11 0 0  0 0 0 1 0"/>

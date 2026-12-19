@@ -299,26 +299,13 @@ a:hover { color: var(--ink); }
 }
 
 /* Sign in and subscribe fit one screen: no page scroll. */
-.page--login, .page--register { min-height: 100vh; min-height: 100dvh; height: 100vh; height: 100dvh; overflow: hidden; }
-.page--login .masthead, .page--register .masthead { padding-top: 10px; }
-.page--login .box, .page--register .box { display: none; }
-.page--login .masthead__title, .page--register .masthead__title { font-size: 44px; }
-.page--login .masthead__bar, .page--register .masthead__bar { margin-top: 6px; padding: 4px; }
-.page--login .page, .page--register .page { padding-top: 14px; padding-bottom: 14px; min-height: 0; display: flex; flex-direction: column; justify-content: center; }
-.page--login .headline, .page--register .headline { font-size: clamp(30px, 5vh, 48px); margin-bottom: 4px; }
-.page--login .deck, .page--register .deck { font-size: 16px; }
-.page--login .form, .page--register .form { margin-top: 12px; gap: 10px; padding: 16px 20px; }
-.page--login .field, .page--register .field { gap: 3px; }
-.page--login .field input, .page--register .field input { min-height: 40px; }
-.page--login .footer, .page--register .footer { padding: 8px 0 10px; font-size: 12px; }
-.page--register .rules { display: grid; grid-template-columns: 1fr 1fr; column-gap: 20px; font-size: 13px; }
-.page--register .field__hint { font-size: 13px; }
+.form--join .rules { display: grid; grid-template-columns: 1fr 1fr; column-gap: 20px; font-size: 13px; }
+.form--join .field__hint { font-size: 13px; }
 .kicker { margin: 0 0 4px; font: 12px var(--type); letter-spacing: 3px; text-transform: uppercase; color: var(--muted); border-bottom: 3px double var(--ink); padding-bottom: 3px; display: inline-block; }
 .byline { margin: 0 0 6px; font: 12px var(--type); letter-spacing: 1px; text-transform: uppercase; color: var(--muted); }
 .motto { margin: 8px 0 0; text-align: center; font: italic 15px var(--type); letter-spacing: 1px; color: var(--muted); }
 .footer__more { display: block; margin-top: 6px; font-size: 12px; letter-spacing: .5px; color: var(--muted); }
 .plate__no { margin: 4px 0 0; font: 11px var(--type); letter-spacing: 2px; text-transform: uppercase; color: var(--muted); }
-.page--login .motto, .page--register .motto, .page--login .footer__more, .page--register .footer__more { display: none; }
 @media (max-width: 640px) { .page--studio .motto { display: none; } }
 .page__main { min-width: 0; }
 .rail { display: none; }
@@ -342,8 +329,6 @@ a:hover { color: var(--ink); }
 .memo__title { margin: 0 0 4px; font: 12px var(--type); letter-spacing: 2px; text-transform: uppercase; border-bottom: 1px solid var(--ink); padding-bottom: 3px; }
 .fine-print { margin: 18px 0 0; font: italic 13px var(--type); color: var(--muted); }
 .studio__side .memo { margin-top: 14px; }
-.page--login .kicker, .page--register .kicker { margin-bottom: 2px; }
-@media (max-height: 760px) { .page--login .deck, .page--register .deck, .page--login .byline, .page--register .byline { display: none; } }
 
 /* ---- Print pass: less glossy, more newsprint ----
    Grain and foxing on the paper, photographs reduced to ink on paper, boxes drawn with rules instead of cards. */
@@ -413,7 +398,7 @@ body { background-color: var(--paper); background-image: radial-gradient(ellipse
 .overlay { background: transparent; border-width: 2px; }
 .overlay:has(input:checked) { border: 3px solid var(--red); background: var(--field-on); }
 .letter { border-bottom: 1px dashed var(--ink); }
-.page--login .dateline, .page--register .dateline, .page--studio .dateline { display: none; }
+.page--studio .dateline { display: none; }
 
 /* ---- Gazette pass: dense newsprint ----
    Two inks only (dark brown-black on grey-beige), condensed headlines, ruled columns instead of boxes.
@@ -520,7 +505,6 @@ p, li, .memo { text-align: justify; }
 
 /* Forms are coupons cut out of the paper; buttons are stamped text */
 .form, .card { border: 2px dashed var(--ink); padding: 20px 24px; background: transparent; }
-.page--login .form, .page--register .form { padding: 14px 20px; }
 .form h2 { border-bottom: 1px solid var(--ink); }
 .btn, .nav__button, .like__btn, .like__login, .pager a, .share__links a, .share__native, .process__option span { text-transform: uppercase; border-radius: 0; }
 .btn--primary { color: var(--paper); }
@@ -537,7 +521,6 @@ p, li, .memo { text-align: justify; }
   clip-path: polygon(0 7px, 3% 1px, 7% 6px, 12% 0, 17% 5px, 23% 1px, 29% 7px, 34% 2px, 41% 6px, 47% 0, 53% 5px, 60% 1px, 66% 7px, 72% 2px, 78% 6px, 85% 0, 91% 5px, 96% 1px, 100% 6px, 100% 100%, 0 100%); }
 @media (max-width: 640px) { .footer { padding: 28px 16px 24px; } .memos { column-count: 1; } }
 @media (max-width: 900px) { .memos { column-count: 2; } }
-.page--login .footer, .page--register .footer { padding-top: 20px; }
 @media (prefers-reduced-motion: reduce) { .plate > a { transform: none; } }
 @media print { body::before, body::after { display: none; } }
 
@@ -636,7 +619,6 @@ body::before, body::after { display: none; }
 body { background: #5e5039; background-image: none; }
 .sheet { flex: 1; display: flex; flex-direction: column; width: 100%; max-width: 1400px; margin: 0 auto; background: var(--paper) url(/img/paper.jpg) center / cover; box-shadow: 0 0 0 1px rgba(43, 33, 24, .5), 0 10px 40px rgba(0, 0, 0, .55), inset 0 0 60px rgba(90, 55, 20, .18); }
 @media (min-width: 1480px) { .sheet { margin: 22px auto; } }
-.page--login .sheet, .page--register .sheet { min-height: 0; overflow: hidden; }
 
 /* Photos: clamped blacks (deep brown, never a hole), stretched mid-tones, same path for every image */
 .plate img, .print img, .shot img, .result img,
@@ -811,3 +793,25 @@ body { background: #5e5039; background-image: none; }
 .rules li::before { content: "\25CB"; }
 .rules li.rules__met::before { content: "\2713"; color: var(--ok); font-weight: 900; }
 .rules li.rules__met { color: var(--ink); font-weight: 700; text-decoration: none; }
+
+/* ---- Entrance pages: sign in and subscribe share one full-frame layout ---- */
+.entrance { display: grid; grid-template-columns: minmax(0, 1fr); gap: 24px; align-items: start; margin-top: 18px; }
+@media (min-width: 760px) { .entrance { grid-template-columns: minmax(0, 1fr) 250px; } }
+.entrance .form { position: relative; max-width: none; margin-top: 0; padding: 26px 28px 20px; }
+.entrance .form::before { content: "\2702  CLIP AND RETURN"; position: absolute; top: -.8em; left: 20px; padding: 0 10px; background: var(--paper); font: 12px var(--type); letter-spacing: 3px; }
+.entrance .form h2 { font-size: 24px; text-transform: uppercase; letter-spacing: 1px; border-bottom-width: 2px; }
+.form--join .rules { display: grid; grid-template-columns: 1fr 1fr; column-gap: 20px; font-size: 13px; }
+.form--join .field__hint { font-size: 13px; }
+.entrance__ad { text-align: center; }
+.entrance__ad .memo--ad { padding: 16px 14px; }
+.entrance__ad .memo--ad p + p { margin-top: 8px; }
+.entrance__ad .memo--ad .big { font-size: 26px; line-height: 1.05; text-transform: uppercase; }
+.entrance__ad ul { list-style: none; padding: 0; margin-top: 8px; font: 14px/1.4 var(--body, inherit); text-align: left; }
+.entrance__ad li { border-bottom: 1px dotted var(--ink); padding: 4px 0; }
+
+/* Studio review fixes */
+.shutter__notice { margin: 0; flex-basis: 100%; font: 13px var(--type); letter-spacing: .5px; color: var(--ink); }
+.shot--new { outline: 3px solid var(--red); outline-offset: 2px; }
+.upload { border-top-style: solid; }
+.upload .btn[disabled] { border-style: solid; border-color: var(--ink); opacity: .45; }
+.svgdefs { position: absolute; }

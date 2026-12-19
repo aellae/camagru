@@ -6,13 +6,17 @@ import { PASSWORD_RULES } from '../core/validate.js';
 
 const rules = html`<ul class="rules">${PASSWORD_RULES.map((r) => html`<li>${r}</li>`)}</ul>`;
 
+const why = html`<aside class="entrance__ad" aria-label="Why subscribe"><div class="memo memo--ad"><p>Why Subscribe?</p><p class="big">Free forever</p><p>Take photographs, applaud, write to the editor.</p><ul><li>&#10086; Cat ears, top hats &amp; moustaches</li><li>&#10086; Your own page in the paper</li><li>&#10086; A vote for the finest plates</li></ul></div></aside>`;
+
 export const registerPage = (ctx, { values = {}, errors = {} } = {}) => layout({
   ctx, active: 'register', title: 'Subscribe',
   body: html`<p class="kicker">Classified &middot; Subscriptions</p>
 <h1 class="headline">Subscribe to the Gazette</h1>
 <p class="byline">By our Circulation Desk &middot; Filed this morning</p>
 <p class="deck">One account, one email address, one very fine username. We send a confirmation link before the account opens.</p>
-<form class="card form" action="/register" method="post" novalidate>
+<div class="entrance">
+<form class="form form--join" action="/register" method="post" novalidate>
+<h2>Subscription form</h2>
 ${csrfField(ctx)}${formError(errors.form)}
 ${field({ label: 'Username', name: 'username', value: values.username, error: errors.username, autocomplete: 'username', maxlength: 30, hint: '3 to 30 letters, numbers or underscores.' })}
 ${field({ label: 'Email address', name: 'email', type: 'email', value: values.email, error: errors.email, autocomplete: 'email' })}
@@ -20,7 +24,9 @@ ${field({ label: 'Password', name: 'password', type: 'password', error: errors.p
 ${rules}
 <button class="btn btn--primary" type="submit">Create account</button>
 <p class="form__alt">Already a subscriber? <a href="/login">Sign in</a></p>
-</form>`,
+</form>
+${why}
+</div>`,
 });
 
 export const checkInboxPage = (ctx) => layout({
@@ -34,18 +40,22 @@ export const checkInboxPage = (ctx) => layout({
 
 export const loginPage = (ctx, { values = {}, error = null, unverified = false } = {}) => layout({
   ctx, active: 'login', title: 'Sign in',
-  body: html`<p class="kicker">Members&rsquo; Entrance</p>
+  body: html`<p class="kicker">Subscribers&rsquo; Notice</p>
 <h1 class="headline">Subscribers, Sign In</h1>
 <p class="byline">By our Staff Correspondent</p>
 <p class="deck">Sign in to take photographs, applaud and write to the editor.</p>
-<form class="card form" action="/login" method="post" novalidate>
+<div class="entrance">
+<form class="form" action="/login" method="post" novalidate>
+<h2>Members&rsquo; entrance</h2>
 ${csrfField(ctx)}${formError(error)}
 ${unverified ? html`<p class="notice notice--error">This account is not confirmed yet. <a href="/resend">Send the confirmation link again.</a></p>` : ''}
 ${field({ label: 'Username', name: 'username', value: values.username, autocomplete: 'username', maxlength: 30 })}
 ${field({ label: 'Password', name: 'password', type: 'password', autocomplete: 'current-password', maxlength: 128 })}
 <button class="btn btn--primary" type="submit">Sign in</button>
 <p class="form__alt"><a href="/forgot">Forgot your password?</a> &middot; <a href="/register">Create an account</a></p>
-</form>`,
+</form>
+${why}
+</div>`,
 });
 
 export const resendPage = (ctx, { values = {}, error = null } = {}) => layout({

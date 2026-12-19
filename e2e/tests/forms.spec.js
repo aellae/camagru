@@ -23,7 +23,7 @@ test('password field: Show and Hide, and the rules tick off as you type', async 
 
 test('anonymous visitors see the gallery and sign-in links, no studio', async ({ page }) => {
   await page.goto('/');
-  await expect(page.getByRole('link', { name: 'Sign in' })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Sign in' }).first()).toBeVisible();
   await expect(page.getByRole('link', { name: 'Take a photo' })).toHaveCount(0);
   await page.goto('/studio');
   await expect(page).toHaveURL(/\/login/);
