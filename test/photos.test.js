@@ -50,7 +50,7 @@ test('studio page: overlays, disabled capture button, upload fallback, script, t
   const app = await startAccountApp();
   const b = await member(app);
   const page = (await b.request('/studio')).text;
-  assert.equal((page.match(/name="overlay"/g) || []).length, 5);
+  assert.equal((page.match(/name="overlay"/g) || []).length, 6);
   assert.match(page, /<button type="button" id="capture" class="btn btn--primary" disabled>/);
   assert.match(page, /<input type="file" id="image" name="image" accept="image\/png">/);
   assert.match(page, /<form id="studio-form" action="\/photos" method="post" enctype="multipart\/form-data">/);
@@ -109,12 +109,21 @@ test('metadata in the upload is stripped from the stored file', async () => {
   await app.stop();
 });
 
+test('an overlay is optional: no overlay gives a plain photograph', async () => {
+  const app = await startAccountApp();
+  const b = await member(app);
+  for (const overlay of [null, '']) {
+    assert.equal((await upload(b, { overlay, png: solidPng(64, 48, [30, 120, 200, 255]), json: true })).status, 201);
+  }
+  assert.equal(files(app).length, 2);
+  await app.stop();
+});
+
 test('every invalid upload is refused cleanly and leaves nothing behind', async () => {
   const app = await startAccountApp();
   const b = await member(app);
   const good = solidPng(64, 48, [1, 2, 3, 255]);
   const bad = {
-    'no overlay': { overlay: null, png: good },
     'unknown overlay': { overlay: 'nope', png: good },
     'path traversal overlay': { overlay: '../../etc/passwd', png: good },
     'prototype overlay': { overlay: '__proto__', png: good },

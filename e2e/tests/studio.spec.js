@@ -4,17 +4,21 @@ import { join } from 'node:path';
 const pick = (page, name) => page.locator('label.overlay', { hasText: name }).click();
 const PNG = join(import.meta.dirname, '..', '..', 'assets', 'overlays', 'border.png');
 
-test('studio guides the order: overlay first, then the shutter unlocks', async ({ page }) => {
+test('the shutter works with no overlay, and picking one shows it on the viewfinder', async ({ page }) => {
   await page.goto('/studio');
   const capture = page.locator('#capture');
-  await expect(capture).toBeDisabled();
-  await expect(page.locator('#capture-hint')).toHaveText('Choose an overlay first.');
+  await expect(page.locator('#overlay-preview')).toBeHidden();
+  await expect(capture).toBeEnabled(); // the fake camera is running
+  await expect(page.locator('#capture-hint')).toHaveText('Ready when you are.');
 
   await pick(page, 'Top hat');
   await expect(page.locator('#overlay-preview')).toBeVisible();
   await expect(page.locator('#placer')).toBeVisible();
-  await expect(capture).toBeEnabled(); // the fake camera is running
-  await expect(page.locator('#capture-hint')).toHaveText('Ready when you are.');
+
+  await pick(page, 'No overlay');
+  await expect(page.locator('#overlay-preview')).toBeHidden();
+  await capture.click();
+  await expect(page.locator('#result')).toBeVisible();
 });
 
 test('taking a photo shows the result card, and the photo is in the gallery', async ({ page }) => {

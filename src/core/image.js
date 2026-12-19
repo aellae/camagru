@@ -175,7 +175,7 @@ export function composePhoto(pngBytes, overlay, placement = DEFAULT_PLACEMENT, f
   const source = decodePng(pngBytes);
   flatten(source.data, [255, 255, 255]);
   const photo = coverResize(source, PHOTO_WIDTH, PHOTO_HEIGHT);
-  overlayOver(photo, placeOverlay(overlay, placement));
+  if (overlay) overlayOver(photo, placeOverlay(overlay, placement)); // no overlay: a plain photograph
   applyFilter(photo, filter); // the printing process covers the whole finished picture
   return encodePng(photo, { alpha: false });
 }

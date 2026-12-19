@@ -42,7 +42,7 @@ cd e2e && npm install && npm run install-browsers   # once
 npm test
 ```
 
-They live in `e2e/` with their own `package.json`, so the app itself keeps zero dependencies. `e2e/server.mjs` starts the real app on a throwaway database with a fake mail server, and Chromium runs with a fake camera. They cover the studio flow (steps, capture, timer, upload preview, overlay placement, two-step delete), night edition, password fields, a phone-sized layout, and that no page logs console errors or calls a third-party host.
+They live in `e2e/` with their own `package.json`, so the app itself keeps zero dependencies. `e2e/server.mjs` starts the real app on a throwaway database with a fake mail server, and Chromium runs with a fake camera. They cover the studio flow (steps, capture, timer, upload preview, overlay placement, two-step delete), password fields, a phone-sized layout, and that no page logs console errors or calls a third-party host.
 
 ## Layout
 
@@ -90,7 +90,7 @@ test/                node:test suites
 
 **Where the rules show up**
 - *Final image made server-side:* `POST /photos` receives the raw frame, then `composePhoto` crops, resizes, overlays and encodes it (`src/core/image.js`). The browser only sends the camera frame and the overlay name.
-- *Capture button inactive until an overlay is chosen:* `public/js/studio.js` keeps `disabled` set. The server also rejects a missing or unknown overlay.
+- *Overlay is optional:* "No overlay" is selected by default, so photos can be taken plain. The capture button is inactive only until the camera is running. The server accepts a missing or empty overlay and rejects an unknown name.
 - *Quiet consoles:* mistyped forms re-render with status 200 (browsers log every 4xx page as an error). Genuine faults keep real statuses (404, 403 CSRF, 429 lockout). The server logs only unexpected 500s.
 - *Browsers:* the full flow (sign up to log out, studio capture and placement, gallery, AJAX, member pages) was run in Chrome and in Firefox 162 with a clean console in both. The code uses `fetch`, `canvas.toBlob` and CSS grid, so it targets current browsers rather than Chrome 46 or Firefox 41.
 
@@ -122,7 +122,7 @@ Tick these off in order before the evaluation. Everything is checked against sub
 | Pagination with at least 5 per page | 6 per page, with page links (and infinite scroll as a bonus) |
 | Editing page only for signed-in users, polite refusal | Visit `/studio` signed out: redirected to the sign-in page with "Please sign in first." |
 | Webcam preview, overlay list, capture button; side list of earlier pictures | `/studio`: camera on the left, "Back Numbers" thumbnails on the right |
-| Capture button inactive until an overlay is chosen | The button is greyed and dashed until you tick an overlay. The server also rejects a missing overlay |
+| Capture button inactive until the camera runs | The button is greyed and dashed until the camera is live. Overlays are optional ("No overlay" is the default); the server rejects an unknown overlay name |
 | Final image composed on the server | Browser dev tools, Network tab: the request sends the raw camera frame and the overlay name. Show `composePhoto` in `src/core/image.js` |
 | Overlays have an alpha channel | `assets/overlays/*.png`: 640x480 PNGs with transparency (`npm test` checks this) |
 | Upload instead of webcam | The "No webcam? Upload a PNG" form on the studio page |

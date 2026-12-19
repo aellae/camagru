@@ -16,11 +16,10 @@
   --check-a: #cbb894;
   --check-b: #f3ebd6;
   --ok: #2f6b2f;
-  color-scheme: light;
   --blackletter: 'UnifrakturCook', 'Old English Text MT', serif;
-  --head: 'Playfair Display', Georgia, serif;
+  --head: 'Old Newspaper Types', 'Playfair Display', Georgia, serif;
   --display: 'Anton', Impact, sans-serif;
-  --body: 'Old Standard TT', Georgia, serif;
+  --body: 'Old Newspaper Types', 'Old Standard TT', Georgia, serif;
   --type: 'Special Elite', 'Courier New', monospace;
 }
 *, *::before, *::after { box-sizing: border-box; }
@@ -37,7 +36,7 @@ a:hover { color: var(--ink); }
 .masthead__row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px; }
 .box { border: 1px solid var(--ink); padding: 8px 12px; font: 12px/1.5 var(--type); flex: 0 1 190px; }
 .masthead__title {
-  flex: 1 1 360px; text-align: center; font: 700 clamp(40px, 8vw, 72px)/1 var(--blackletter);
+  flex: 1 1 360px; text-align: center; font: 400 clamp(40px, 8vw, 72px)/1 var(--head);
   color: var(--ink); text-decoration: none;
 }
 .masthead__bar {
@@ -52,7 +51,7 @@ a:hover { color: var(--ink); }
 .nav__link--active { border-bottom-color: var(--red); }
 
 .page { flex: 1; width: 100%; max-width: 1280px; margin: 0 auto; padding: 28px 40px 36px; }
-.headline { margin: 0 0 10px; font: 400 clamp(44px, 8vw, 84px)/0.95 var(--display); letter-spacing: 1px; text-transform: uppercase; }
+.headline { margin: 0 0 10px; font: 400 clamp(44px, 8vw, 84px)/0.95 var(--head); letter-spacing: 1px; text-transform: uppercase; }
 .deck { margin: 0; max-width: 60ch; font-style: italic; font-size: 20px; line-height: 1.4; color: var(--muted); }
 
 .footer {
@@ -143,6 +142,7 @@ a:hover { color: var(--ink); }
 .overlay:has(input:focus-visible) { outline: 3px solid var(--red); outline-offset: 2px; }
 .overlay__thumb { display: block; width: 100%; aspect-ratio: 4 / 3; background: repeating-conic-gradient(var(--check-a) 0% 25%, var(--check-b) 0% 50%) 50% / 14px 14px; }
 .overlay__thumb img { display: block; width: 100%; height: 100%; }
+.overlay__thumb--none { background: var(--card); }
 .overlay__name { font: 13px var(--type); letter-spacing: 1px; text-transform: uppercase; }
 
 .upload { display: flex; flex-direction: column; gap: 10px; border: 4px double var(--ink); padding: 20px 24px; background: var(--card); }
@@ -288,11 +288,12 @@ a:hover { color: var(--ink); }
 }
 @media (prefers-reduced-motion: no-preference) { html { scroll-behavior: smooth; } }
 
-/* Night edition: follows the system setting, and the toggle in the masthead overrides it. */
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) {
-  --ink: #eadfc4;
-  --paper: #1c1610;
+/* Phones: the overlay catalogue becomes one scrolling strip, so the camera stays on the first screen. */
+@media (max-width: 640px) {
+  .catalogue__grid { display: flex; overflow-x: auto; gap: 8px; padding-bottom: 6px; scroll-snap-type: x proximity; }
+  .overlay { flex: 0 0 96px; padding: 6px; scroll-snap-align: start; }
+  .catalogue legend { font-size: 22px; }
+}
 
 /* Sign in and subscribe fit one screen: no page scroll. */
 .page--login, .page--register { min-height: 100vh; min-height: 100dvh; height: 100vh; height: 100dvh; overflow: hidden; }
@@ -310,48 +311,73 @@ a:hover { color: var(--ink); }
 .page--register .rules { display: grid; grid-template-columns: 1fr 1fr; column-gap: 20px; font-size: 13px; }
 .page--register .field__hint { font-size: 13px; }
 @media (max-height: 760px) { .page--login .deck, .page--register .deck { display: none; } }
-  --card: #2a2118;
-  --muted: #b9a88e;
-  --red: #e8806a;
-  --red-fill: #b83a22;
-  --field: #130f0a;
-  --field-on: #3b2c1e;
-  --err: #ff9a85;
-  --err-ink: #ffb8a8;
-  --del: #ff9a85;
-  --dim: #a99882;
-  --dashed: #6b5b48;
-  --check-a: #4a3d2c;
-  --check-b: #2a2118;
-  --ok: #8fd18f;
-  color-scheme: dark;
-  }
-}
-:root[data-theme="dark"] {
-  --ink: #eadfc4;
-  --paper: #1c1610;
-  --card: #2a2118;
-  --muted: #b9a88e;
-  --red: #e8806a;
-  --red-fill: #b83a22;
-  --field: #130f0a;
-  --field-on: #3b2c1e;
-  --err: #ff9a85;
-  --err-ink: #ffb8a8;
-  --del: #ff9a85;
-  --dim: #a99882;
-  --dashed: #6b5b48;
-  --check-a: #4a3d2c;
-  --check-b: #2a2118;
-  --ok: #8fd18f;
-  color-scheme: dark;
-}
-.theme-toggle { font: 14px var(--type); letter-spacing: 2px; text-transform: uppercase; color: var(--ink); background: transparent; border: 1.5px solid var(--ink); padding: 8px 14px; min-height: 40px; cursor: pointer; }
-.theme-toggle:hover { background: var(--ink); color: var(--paper); }
 
-/* Phones: the overlay catalogue becomes one scrolling strip, so the camera stays on the first screen. */
-@media (max-width: 640px) {
-  .catalogue__grid { display: flex; overflow-x: auto; gap: 8px; padding-bottom: 6px; scroll-snap-type: x proximity; }
-  .overlay { flex: 0 0 96px; padding: 6px; scroll-snap-align: start; }
-  .catalogue legend { font-size: 22px; }
+/* ---- Print pass: less glossy, more newsprint ----
+   Grain and foxing on the paper, photographs reduced to ink on paper, boxes drawn with rules instead of cards. */
+:root {
+  --paper: #e6d9ba;
+  --card: transparent;
+  --field: #f1e8d0;
+  --field-on: #eadcb8;
+  --grain: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='320' height='320'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' seed='4' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 .25  0 0 0 0 .17  0 0 0 0 .08  0 0 0 .5 0'/></filter><rect width='100%' height='100%' filter='url(%23n)' opacity='.35'/></svg>");
+  --foxing: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='520' height='520'><filter id='f'><feTurbulence type='fractalNoise' baseFrequency='.012' numOctaves='3' seed='9' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 .45  0 0 0 0 .3  0 0 0 0 .12  0 0 0 .9 -.36'/></filter><rect width='100%' height='100%' filter='url(%23f)'/></svg>");
 }
+body { background-color: var(--paper); background-image: radial-gradient(ellipse at 50% 40%, transparent 55%, rgba(120, 85, 35, .18) 100%), url(/img/paper.jpg); background-size: auto, cover; background-attachment: fixed; hyphens: auto; }
+/* Ink never prints perfectly: a touch of bleed on the type */
+.masthead__title, .headline { text-shadow: 0.6px 0.4px 0 rgba(42, 31, 22, .55), -0.4px 0 0 rgba(42, 31, 22, .25); }
+.masthead__title { letter-spacing: -1px; }
+.headline { letter-spacing: -0.5px; }
+.deck { text-align: justify; }
+
+/* Rules, like column dividers */
+.masthead__bar { border-top: 5px double var(--ink); border-bottom: 2px solid var(--ink); }
+.dateline { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-top: 12px; padding: 4px 0; border-top: 1px solid var(--ink); font: 12px var(--type); letter-spacing: 2px; text-transform: uppercase; }
+.footer { border-top: 5px double var(--ink); }
+.box { border: 1px solid var(--ink); outline: 1px solid var(--ink); outline-offset: 2px; }
+
+/* Panels: ruled boxes on the page, no lifted cards */
+.card, .studio__side, .finish, .shutter, .upload, .result, .applauded { background: transparent; }
+.studio__side { border: 3px double var(--ink); }
+.shutter, .finish { border: 2px solid var(--ink); }
+.step__no { border-radius: 0; background: var(--red); color: #fff; font-family: var(--display); font-size: 15px; }
+.step__title, .form h2, .catalogue legend, .comments h2, .section-title, .side__head, .plate__title { border-bottom-width: 2px; }
+.section-title, .step__title, .form h2, .catalogue legend { text-transform: uppercase; letter-spacing: 1px; }
+
+/* Plates: photographs sit directly on the page, divided by heavy rules */
+.plate { background: transparent; border: 0; border-top: 4px solid var(--ink); padding-top: 4px; }
+.print { background: transparent; border: 3px double var(--ink); padding: 6px; }
+.plate img, .print img { border: 1px solid var(--ink); }
+.plate__title { border-bottom: 1px solid var(--ink); font-size: 23px; padding-left: 0; padding-right: 0; }
+.plate__bar { padding-left: 0; padding-right: 0; }
+
+/* Photographs print as one-colour halftone: sepia ink, high contrast, multiplied into the paper */
+.viewfinder video, .viewfinder img#upload-preview { filter: grayscale(1) sepia(.55) contrast(1.3) brightness(.95); }
+/* Halftone screen: the #halftone filter lives in layout.js */
+.plate img, .print img, .shot img, .result img { filter: url(#halftone); }
+.plate img, .print img, .shot img, .result img { mix-blend-mode: multiply; }
+.viewfinder__frame { border: 5px double var(--ink); }
+.viewfinder__frame::after {
+  content: ""; position: absolute; inset: 0; pointer-events: none; mix-blend-mode: multiply; opacity: .35;
+  background: repeating-linear-gradient(0deg, rgba(42, 31, 22, .55) 0 1px, transparent 1px 3px);
+}
+
+/* Inputs: typed-form boxes, underlined rather than inset */
+.field input, .field textarea, .share__copy input, .field--headline input {
+  background: transparent; border: 0; border-bottom: 2px solid var(--ink); border-radius: 0;
+  background-image: linear-gradient(rgba(255, 250, 235, .45), rgba(255, 250, 235, .45));
+}
+.field--error input { border-bottom-color: var(--err); }
+.pw__toggle { border-width: 0 0 2px 0; }
+
+/* Buttons: stamped, not pressed */
+.btn, .nav__button, .like__btn, .like__login, .pager a, .share__links a, .share__native, .process__option span { border-radius: 0; border-width: 2px; }
+.btn--primary { background: var(--ink); color: var(--paper); outline: 1px solid var(--ink); outline-offset: 3px; }
+.btn--primary:hover { background: var(--red); color: #fff; }
+.like__btn--on { background: var(--red); }
+.notice { background: transparent; border-width: 2px; }
+.nav__link[href="/studio"] { background: var(--ink); color: var(--paper); border-color: var(--ink); }
+.nav__link[href="/studio"].nav__link--active { background: var(--red); border-color: var(--red); }
+.overlay { background: transparent; border-width: 2px; }
+.overlay:has(input:checked) { border: 3px solid var(--red); background: var(--field-on); }
+.letter { border-bottom: 1px dashed var(--ink); }
+.page--login .dateline, .page--register .dateline, .page--studio .dateline { display: none; }

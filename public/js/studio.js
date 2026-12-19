@@ -53,7 +53,8 @@
   var busy = false;
 
   function selectedOverlay() {
-    return form.querySelector('input[name="overlay"]:checked');
+    var picked = form.querySelector('input[name="overlay"]:checked');
+    return picked && picked.value ? picked : null; // the "No overlay" choice has an empty value
   }
 
   function setStatus(text) {
@@ -71,8 +72,8 @@
     video.hidden = picked;
     uploadPreview.hidden = !picked;
     uploadClear.hidden = !picked;
-    capture.disabled = !(overlay && stream) || picked || busy || counting;
-    uploadSend.disabled = !(overlay && picked) || busy;
+    capture.disabled = !stream || picked || busy || counting;
+    uploadSend.disabled = !picked || busy;
     if (overlay && !hintShown && !dragHint.dataset.done) {
       hintShown = true;
       dragHint.hidden = false;
@@ -80,8 +81,7 @@
     }
     if (busy) hint.textContent = 'Developing\u2026';
     else if (counting) hint.textContent = 'Hold still\u2026';
-    else if (picked) hint.textContent = overlay ? 'Place the overlay, then press Upload below.' : 'Choose an overlay first, then press Upload below.';
-    else if (!overlay) hint.textContent = 'Choose an overlay first.';
+    else if (picked) hint.textContent = overlay ? 'Place the overlay, then press Upload below.' : 'Press Upload below.';
     else if (cameraFailed) hint.textContent = 'No camera. Upload a PNG instead, further down.';
     else if (!stream) hint.textContent = 'Waiting for the camera\u2026';
     else hint.textContent = 'Ready when you are.';
@@ -344,13 +344,12 @@
 
   // Sends one picture (a webcam frame or the chosen file) to the press and shows the outcome.
   function send(blob, name) {
-    var overlay = selectedOverlay();
-    if (!overlay || busy) return;
+    if (busy) return;
     busy = true;
     sync();
     setStatus('Developing your photograph\u2026');
     var data = new FormData();
-    data.append('overlay', overlay.value);
+    data.append('overlay', selectedOverlay() ? selectedOverlay().value : '');
     data.append('headline', headlineInput.value);
     data.append('filter', form.querySelector('input[name="filter"]:checked').value);
     data.append('cx', fields.cx.value);
@@ -389,7 +388,7 @@
   }
 
   function shoot() {
-    if (!selectedOverlay() || !stream || busy) return;
+    if (!stream || busy) return;
     if (!reducedMotion()) {
       flash.classList.remove('viewfinder__flash--go');
       void flash.offsetWidth; // restart the animation
@@ -399,7 +398,7 @@
   }
 
   capture.addEventListener('click', function () {
-    if (!selectedOverlay() || !stream || busy || counting) return;
+    if (!stream || busy || counting) return;
     result.hidden = true;
     if (!timer.checked) {
       shoot();
@@ -456,10 +455,6 @@
     var file = fileInput.files && fileInput.files[0];
     if (!file || !window.fetch || !window.FormData) return; // plain form post still works
     event.preventDefault();
-    if (!selectedOverlay()) {
-      setStatus('Choose an overlay first.');
-      return;
-    }
     send(file, file.name);
   });
 
