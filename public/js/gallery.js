@@ -103,7 +103,7 @@
       if (loading || !next) return;
       loading = true;
       say(status, 'Fetching older editions\u2026');
-      fetch('/?page=' + next, { headers: { Accept: 'application/json' }, credentials: 'same-origin' })
+      fetch((plates.dataset.base || '/') + '?page=' + next, { headers: { Accept: 'application/json' }, credentials: 'same-origin' })
         .then(function (response) {
           if (!response.ok) throw new Error('failed');
           return response.json();

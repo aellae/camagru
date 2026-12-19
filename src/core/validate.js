@@ -20,3 +20,15 @@ export function validatePassword(value, { username = '' } = {}) {
   if (username.length >= 3 && value.toLowerCase().includes(username.toLowerCase())) return 'The password must not contain your username.';
   return null;
 }
+
+export const HEADLINE_MAX = 80;
+
+// A headline is one line of plain text. Returns { value } (null when empty) or { error }.
+export function normalizeHeadline(raw) {
+  if (raw === undefined || raw === null) return { value: null };
+  if (typeof raw !== 'string') return { error: 'That headline is not valid.' };
+  const value = raw.replace(/[\p{C}\s]+/gu, ' ').trim(); // control characters and line breaks become spaces
+  if (!value) return { value: null };
+  if ([...value].length > HEADLINE_MAX) return { error: `Headlines are limited to ${HEADLINE_MAX} characters.` };
+  return { value };
+}

@@ -6,6 +6,7 @@ import { sendFile } from '../core/static.js';
 import { composePhoto, DEFAULT_PLACEMENT, SCALE_MIN, SCALE_MAX } from '../core/image.js';
 import { PngError } from '../core/png.js';
 import { guard } from '../core/throttle.js';
+import { normalizeHeadline } from '../core/validate.js';
 import { FILTER_NAMES } from '../core/filters.js';
 import * as images from '../models/images.js';
 
@@ -25,6 +26,7 @@ const describe = (row) => ({
   url: `/photos/${row.filename}`,
   deleteUrl: `/photos/${row.id}/delete`,
   createdAt: row.created_at,
+  headline: row.headline,
 });
 
 // Serves a finished photograph. Only files that are in the database are ever served.
@@ -74,6 +76,8 @@ export async function createPhoto(ctx) {
   if (!file) return reject(ctx, 400, 'Choose a PNG image first.');
   const filter = ctx.form.filter === undefined || ctx.form.filter === '' ? 'none' : ctx.form.filter;
   if (typeof filter !== 'string' || !FILTER_NAMES.includes(filter)) return reject(ctx, 400, 'Choose one of the printing processes listed.');
+  const headline = normalizeHeadline(ctx.form.headline);
+  if (headline.error) return reject(ctx, 400, headline.error);
   const placement = placementOf(ctx.form);
   if (!placement) return reject(ctx, 400, 'The overlay position is not valid.');
 
@@ -90,7 +94,7 @@ export async function createPhoto(ctx) {
   await writeFile(path, png, { flag: 'wx' });
   let id;
   try {
-    id = images.createImage(ctx.db, { userId: ctx.user.id, filename });
+    id = images.createImage(ctx.db, { userId: ctx.user.id, filename, headline: headline.value });
   } catch (err) {
     await rm(path, { force: true });
     throw err;

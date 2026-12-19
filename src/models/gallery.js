@@ -1,17 +1,29 @@
 // Public gallery queries: photographs with their author, like count and comment count.
 export const PER_PAGE = 6;
 
-const CARD = `SELECT i.id, i.filename, i.created_at, u.username, i.user_id,
+const CARD = `SELECT i.id, i.filename, i.headline, i.created_at, u.username, i.user_id,
   (SELECT COUNT(*) FROM likes l WHERE l.image_id = i.id) AS likes,
   (SELECT COUNT(*) FROM comments c WHERE c.image_id = i.id) AS comments,
   EXISTS (SELECT 1 FROM likes l WHERE l.image_id = i.id AND l.user_id = ?) AS liked
   FROM images i JOIN users u ON u.id = i.user_id`;
 
-export const countAll = (db) => db.get('SELECT COUNT(*) AS n FROM images').n;
+// authorId (optional) limits everything to one member's photographs: their public page.
+export const countAll = (db, authorId = null) =>
+  authorId === null ? db.get('SELECT COUNT(*) AS n FROM images').n : db.get('SELECT COUNT(*) AS n FROM images WHERE user_id = ?', authorId).n;
 
 // Newest first. viewerId may be null (anonymous visitor).
-export const page = (db, viewerId, number) =>
-  db.all(`${CARD} ORDER BY i.created_at DESC, i.id DESC LIMIT ? OFFSET ?`, viewerId ?? 0, PER_PAGE, (number - 1) * PER_PAGE);
+export const page = (db, viewerId, number, authorId = null) =>
+  db.all(`${CARD} ${authorId === null ? '' : 'WHERE i.user_id = ?'} ORDER BY i.created_at DESC, i.id DESC LIMIT ? OFFSET ?`,
+    viewerId ?? 0, ...(authorId === null ? [] : [authorId]), PER_PAGE, (number - 1) * PER_PAGE);
+
+// A member's public face: only verified accounts have one. Email and the like are never included.
+export const memberByName = (db, username) =>
+  db.get('SELECT id, username, created_at FROM users WHERE username = ? AND verified = 1', username);
+
+export const memberStats = (db, userId) => db.get(
+  `SELECT (SELECT COUNT(*) FROM images WHERE user_id = ?) AS photos,
+          (SELECT COUNT(*) FROM likes l JOIN images i ON i.id = l.image_id WHERE i.user_id = ?) AS likes,
+          (SELECT COUNT(*) FROM comments c JOIN images i ON i.id = c.image_id WHERE i.user_id = ?) AS comments`, userId, userId, userId);
 
 export const find = (db, viewerId, id) => db.get(`${CARD} WHERE i.id = ?`, viewerId ?? 0, id);
 

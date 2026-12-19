@@ -1,8 +1,10 @@
 import { sendHtml, sendJson, redirect, wantsJson } from '../core/http.js';
 import * as gallery from '../models/gallery.js';
+import * as images from '../models/images.js';
+import { normalizeHeadline } from '../core/validate.js';
 import * as mails from '../views/mails.js';
 import { guard } from '../core/throttle.js';
-import { galleryPage, photoPage, cardsOnly, when } from '../views/gallery.js';
+import { galleryPage, memberPage, photoPage, cardsOnly, when } from '../views/gallery.js';
 
 const notFound = () => Object.assign(new Error('Not found'), { status: 404 });
 const ID = /^[1-9]\d{0,11}$/;
@@ -14,25 +16,57 @@ const idOf = (ctx) => {
 };
 
 // Where to go after a like or comment: only our own gallery pages are allowed (no open redirect).
-const BACK = /^(\/(\?page=[1-9]\d{0,5})?|\/gallery\/[1-9]\d{0,11})$/;
+const BACK = /^(\/(\?page=[1-9]\d{0,5})?|\/gallery\/[1-9]\d{0,11}|\/u\/[A-Za-z0-9_]{3,30}(\?page=[1-9]\d{0,5})?)$/;
 const backTo = (ctx, id) => {
   const wanted = String(ctx.form.back ?? '');
   return BACK.test(wanted) ? wanted : `/gallery/${id}`;
 };
 
-// "/" and "/?page=N": the public front page. page must be a plain positive integer in range.
-export function home(ctx) {
+// One paginated listing, shared by the front page and member pages. `page` must be a plain positive
+// integer in range; a page that no longer exists (photos were deleted since the link was made)
+// goes to the last one.
+function listing(ctx, { base, authorId = null, render }) {
   const raw = ctx.url.searchParams.get('page');
   if (raw !== null && !/^[1-9]\d{0,5}$/.test(raw)) throw notFound();
   const number = raw === null ? 1 : Number(raw);
-  const total = gallery.countAll(ctx.db);
+  const total = gallery.countAll(ctx.db, authorId);
   const pages = Math.max(1, Math.ceil(total / gallery.PER_PAGE));
-  // A page that no longer exists (photos were deleted since the link was made) goes to the last one.
-  if (number > pages) return redirect(ctx.res, pages === 1 ? '/' : `/?page=${pages}`);
-  const photos = gallery.page(ctx.db, ctx.user?.id, number);
+  if (number > pages) return redirect(ctx.res, pages === 1 ? base : `${base}?page=${pages}`);
+  const photos = gallery.page(ctx.db, ctx.user?.id, number, authorId);
   // Infinite scroll asks for JSON: the next batch of cards, as the server renders (and escapes) them.
-  if (wantsJson(ctx.req)) return sendJson(ctx.res, 200, { html: cardsOnly(ctx, photos, number), next: number < pages ? number + 1 : null });
-  sendHtml(ctx.res, 200, galleryPage(ctx, { photos, number, pages, total }));
+  if (wantsJson(ctx.req)) return sendJson(ctx.res, 200, { html: cardsOnly(ctx, photos, base, number), next: number < pages ? number + 1 : null });
+  sendHtml(ctx.res, 200, render({ photos, number, pages, total }));
+}
+
+// "/" and "/?page=N": the public front page.
+export const home = (ctx) => listing(ctx, { base: '/', render: (data) => galleryPage(ctx, data) });
+
+// "/u/:username": everything one member has published.
+export function member(ctx) {
+  const name = ctx.params.username;
+  const who = /^[A-Za-z0-9_]{3,30}$/.test(name) ? gallery.memberByName(ctx.db, name) : undefined;
+  if (!who) throw notFound();
+  listing(ctx, {
+    base: `/u/${who.username}`,
+    authorId: who.id,
+    render: (data) => memberPage(ctx, { who, stats: gallery.memberStats(ctx.db, who.id), ...data }),
+  });
+}
+
+// The owner can set or clear the headline later on. Someone else's photograph looks like a missing one.
+export function headline(ctx) {
+  if (needMember(ctx)) return;
+  const id = idOf(ctx);
+  const { value, error } = normalizeHeadline(ctx.form.headline);
+  if (error) {
+    ctx.sessions.setFlash(ctx, { kind: 'error', text: error });
+    return redirect(ctx.res, `/gallery/${id}`);
+  }
+  const row = gallery.find(ctx.db, null, id);
+  if (!row || row.user_id !== ctx.user.id) throw notFound();
+  images.setHeadline(ctx.db, id, ctx.user.id, value);
+  ctx.sessions.setFlash(ctx, { kind: 'ok', text: value ? 'The headline is set.' : 'The headline is removed.' });
+  redirect(ctx.res, `/gallery/${id}`);
 }
 
 export function photo(ctx) {

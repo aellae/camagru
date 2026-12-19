@@ -93,6 +93,8 @@ Done:
 - **Infinite scroll** in the gallery, with the numbered page links as the fallback.
 - **Move and resize the overlay** before capturing: drag it, pinch, use the mouse wheel, the size slider or the arrow keys. The browser sends the centre (`cx`, `cy`) and `scale`. The server checks the ranges (centre 0 to 1, scale 0.25 to 3) and draws the overlay the same way, with premultiplied-alpha resampling so edges stay clean.
 - **Printing processes:** sepia, black-and-white wire photo, and a newspaper halftone (a 45 degree grid of ink dots whose size follows the shading). They are applied on the server to the finished photograph (`src/core/filters.js`). The live view approximates them with CSS filters.
+- **Headlines:** an optional newspaper-style headline (up to 80 characters) on each photograph. Set it in the studio or edit it later from the photograph page (owner only). It shows on cards, the photograph page, the browser title and the share previews, always escaped.
+- **Public profile pages:** `/u/<username>` lists everything one member has published, newest first, with their photo, like and comment counts. Every byline links to it. Only confirmed members have a page, and no private data is shown.
 - **Social sharing** on each photograph page: share links for X, Facebook, WhatsApp and email, a copy-link field, the device share sheet where available, and Open Graph tags so shared links show the photo. No third-party scripts are loaded.
 
 Ideas not done are in `ROADMAP.md`, Phase 7.

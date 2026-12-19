@@ -7,7 +7,9 @@ import * as photos from './controllers/photos.js';
 
 export function registerRoutes(router) {
   router.get('/', gallery.home);
+  router.get('/u/:username', gallery.member);
   router.get('/gallery/:id', gallery.photo);
+  router.post('/gallery/:id/headline', gallery.headline);
   router.post('/gallery/:id/like', gallery.like);
   router.post('/gallery/:id/unlike', gallery.unlike);
   router.post('/gallery/:id/comments', gallery.comment);

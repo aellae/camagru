@@ -26,6 +26,7 @@
     cy: document.getElementById('place-cy'),
     scale: document.getElementById('place-scale')
   };
+  var headlineInput = document.getElementById('headline');
   var WIDTH = canvas.width;
   var HEIGHT = canvas.height;
   var stream = null;
@@ -222,6 +223,10 @@
     img.src = photo.url;
     img.width = 160;
     img.height = 120;
+    if (photo.headline) {
+      img.alt = photo.headline + ', your photograph';
+      img.title = photo.headline;
+    }
     var date = new Date(photo.createdAt).toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'UTC' }) + ' UTC';
     img.alt = 'Your photograph from ' + date;
 
@@ -267,6 +272,7 @@
       .then(function (blob) {
         var data = new FormData();
         data.append('overlay', overlay.value);
+        data.append('headline', headlineInput.value);
         data.append('filter', form.querySelector('input[name="filter"]:checked').value);
         data.append('cx', fields.cx.value);
         data.append('cy', fields.cy.value);
@@ -287,6 +293,7 @@
       })
       .then(function (photo) {
         addPhoto(photo);
+        headlineInput.value = '';
         setStatus('Photograph filed. It is now in the public gallery.');
       })
       .catch(function (error) {

@@ -236,7 +236,7 @@ test('infinite scroll: JSON page of escaped cards plus the next page number; lin
   assert.equal(last.next, null);
   assert.equal((last.html.match(/<article class="plate"/g) || []).length, 1);
   const page = (await anon.request('/')).text;
-  assert.match(page, /id="plates" data-next="2"/);
+  assert.match(page, /id="plates" data-base="\/" data-next="2"/);
   assert.match(page, /id="pager"/, 'numbered links still rendered');
   assert.match(page, /rel="next"/);
   assert.equal((await ask(0)).status, 404);

@@ -10,10 +10,14 @@ const likeControl = (ctx, p, back) => ctx.user
   ? html`<form action="/gallery/${p.id}/${p.liked ? 'unlike' : 'like'}" method="post" class="like" data-like>${csrfField(ctx)}<input type="hidden" name="back" value="${back}"><button class="like__btn${p.liked ? ' like__btn--on' : ''}" type="submit" aria-pressed="${p.liked ? 'true' : 'false'}">${p.liked ? 'Unlike' : 'Like'}</button></form>`
   : html`<a class="like__login" href="/login">Sign in to like</a>`;
 
+const byline = (p) => html`By <a href="/u/${p.username}"><strong>${p.username}</strong></a>`;
+const altOf = (p) => p.headline ? `${p.headline}, photograph by ${p.username}` : `Photograph by ${p.username}, ${when(p.created_at)}`;
+
 const card = (ctx, p, back) => html`<article class="plate" id="photo-${p.id}">
-<a href="/gallery/${p.id}"><img src="/photos/${p.filename}" width="320" height="240" loading="lazy" alt="Photograph by ${p.username}, ${when(p.created_at)}"></a>
+${p.headline ? html`<h2 class="plate__title"><a href="/gallery/${p.id}">${p.headline}</a></h2>` : ''}
+<a href="/gallery/${p.id}"><img src="/photos/${p.filename}" width="320" height="240" loading="lazy" alt="${altOf(p)}"></a>
 <div class="plate__bar">
-<span class="plate__by">By <strong>${p.username}</strong></span>
+<span class="plate__by">${byline(p)}</span>
 <time datetime="${p.created_at}">${when(p.created_at)}</time>
 </div>
 <div class="plate__bar">
@@ -22,24 +26,42 @@ ${likeControl(ctx, p, back)}
 </div>
 </article>`;
 
-const pager = (number, pages) => pages < 2 ? '' : html`<nav class="pager" id="pager" aria-label="Pages">
-${number > 1 ? html`<a href="/${number === 2 ? '' : `?page=${number - 1}`}" rel="prev">&larr; Newer</a>` : html`<span></span>`}
+const pager = (base, number, pages) => pages < 2 ? '' : html`<nav class="pager" id="pager" aria-label="Pages">
+${number > 1 ? html`<a href="${number === 2 ? base : `${base}?page=${number - 1}`}" rel="prev">&larr; Newer</a>` : html`<span></span>`}
 <span>Page ${number} of ${pages}</span>
-${number < pages ? html`<a href="/?page=${number + 1}" rel="next">Older &rarr;</a>` : html`<span></span>`}
+${number < pages ? html`<a href="${base}?page=${number + 1}" rel="next">Older &rarr;</a>` : html`<span></span>`}
 </nav>`;
 
-export const cardsOnly = (ctx, photos, number) => String(html`${photos.map((p) => card(ctx, p, number === 1 ? '/' : `/?page=${number}`))}`);
+// The "back" address a like form returns to: the page the card is on.
+const backOf = (base, number) => (number === 1 ? base : `${base}?page=${number}`);
+
+// A grid of cards plus the pager and the infinite-scroll status line.
+const grid = (ctx, { photos, number, pages, base }) => html`<div class="plates" id="plates" data-base="${base}" data-next="${number < pages ? number + 1 : ''}">${photos.map((p) => card(ctx, p, backOf(base, number)))}</div>
+${pager(base, number, pages)}
+<p class="scroll-end" id="scroll-status" role="status" aria-live="polite" hidden></p>`;
+
+export const cardsOnly = (ctx, photos, base, number) => String(html`${photos.map((p) => card(ctx, p, backOf(base, number)))}`);
 
 export const galleryPage = (ctx, { photos, number, pages, total }) => layout({
   ctx, active: 'gallery', scripts: ['/js/ajax.js', '/js/gallery.js'], title: number > 1 ? `Gallery, page ${number}` : 'Gallery',
   body: html`<h1 class="headline">The Public Gallery</h1>
 <p class="deck">${total ? `${plural(total, 'photograph')} on file, newest first.` : 'The presses are quiet. Be the first to publish a photograph.'}${ctx.user ? '' : ' Sign in to like and comment.'}</p>
-<div class="plates" id="plates" data-next="${number < pages ? number + 1 : ''}">${photos.map((p) => card(ctx, p, number === 1 ? '/' : `/?page=${number}`))}</div>
-${pager(number, pages)}
-<p class="scroll-end" id="scroll-status" role="status" aria-live="polite" hidden></p>`,
+${grid(ctx, { photos, number, pages, base: '/' })}`,
 });
 
-const SHARE_TEXT = (p) => `A photograph by ${p.username} in The Camagru Gazette`;
+const joined = (iso) => new Date(iso).toLocaleString('en-GB', { month: 'long', year: 'numeric', timeZone: 'UTC' });
+
+export const memberPage = (ctx, { who, stats, photos, number, pages }) => layout({
+  ctx, active: ctx.user?.id === who.id ? 'profile' : '', title: `Photographs by ${who.username}`,
+  scripts: ['/js/ajax.js', '/js/gallery.js'],
+  body: html`<h1 class="headline">All photographs by ${who.username}</h1>
+<p class="deck">Member since ${joined(who.created_at)} &middot; ${plural(stats.photos, 'photograph')} &middot; ${plural(stats.likes, 'like')} received &middot; ${plural(stats.comments, 'comment')} received</p>
+${ctx.user?.id === who.id ? html`<p>This is your public page. <a href="/studio">Take a new photograph</a> or <a href="/profile">change your details</a>.</p>` : ''}
+${stats.photos ? grid(ctx, { photos, number, pages, base: `/u/${who.username}` }) : html`<p class="side__empty">${who.username} has not published a photograph yet.</p>`}
+<p><a href="/">&larr; Back to the gallery</a></p>`,
+});
+
+const SHARE_TEXT = (p) => (p.headline ? `${p.headline}: a photograph by ${p.username} in The Camagru Gazette` : `A photograph by ${p.username} in The Camagru Gazette`);
 
 // Plain links to each network's own share page: no third-party scripts are loaded.
 const shareLinks = (ctx, p) => {
@@ -60,6 +82,11 @@ const shareLinks = (ctx, p) => {
 </section>`;
 };
 
+// Only the photographer sees this: write, change or remove the headline.
+const headlineForm = (ctx, p) => html`<form class="form headline-form" action="/gallery/${p.id}/headline" method="post">${csrfField(ctx)}
+<div class="field"><label for="headline">Headline</label><input id="headline" name="headline" type="text" maxlength="80" value="${p.headline ?? ''}" autocomplete="off"><p class="field__hint">Optional, up to 80 characters. Leave empty to remove it.</p></div>
+<button class="btn" type="submit">Save headline</button></form>`;
+
 // Open Graph and Twitter card tags, so a shared link shows the photograph itself.
 const socialTags = (ctx, p) => html`<meta property="og:type" content="website">
 <meta property="og:site_name" content="The Camagru Gazette">
@@ -69,18 +96,20 @@ const socialTags = (ctx, p) => html`<meta property="og:type" content="website">
 <meta property="og:image:type" content="image/png">
 <meta property="og:image:width" content="640">
 <meta property="og:image:height" content="480">
-<meta property="og:image:alt" content="Photograph by ${p.username}">
+<meta property="og:image:alt" content="${altOf(p)}">
 <meta name="twitter:card" content="summary_large_image">`;
 
 export const photoPage = (ctx, { photo: p, comments }) => layout({
   head: socialTags(ctx, p),
-  ctx, active: 'gallery', scripts: ['/js/ajax.js', '/js/gallery.js'], title: `Photograph by ${p.username}`,
+  ctx, active: 'gallery', scripts: ['/js/ajax.js', '/js/gallery.js'], title: p.headline || `Photograph by ${p.username}`,
   body: html`<p><a href="/">&larr; Back to the gallery</a></p>
+${p.headline ? html`<h1 class="headline headline--photo">${p.headline}</h1>` : ''}
 <article class="print">
-<img src="/photos/${p.filename}" width="640" height="480" alt="Photograph by ${p.username}, ${when(p.created_at)}">
-<div class="plate__bar"><span class="plate__by">By <strong>${p.username}</strong></span><time datetime="${p.created_at}">${when(p.created_at)}</time></div>
+<img src="/photos/${p.filename}" width="640" height="480" alt="${altOf(p)}">
+<div class="plate__bar"><span class="plate__by">${byline(p)}</span><time datetime="${p.created_at}">${when(p.created_at)}</time></div>
 <div class="plate__bar"><span data-likes>${plural(p.likes, 'like')}</span>${likeControl(ctx, p, `/gallery/${p.id}`)}</div>
 </article>
+${ctx.user?.id === p.user_id ? headlineForm(ctx, p) : ''}
 ${shareLinks(ctx, p)}
 <section class="comments" id="comments" aria-labelledby="comments-title">
 <h2 id="comments-title">Letters to the Editor (<span id="comment-count">${comments.length}</span>)</h2>

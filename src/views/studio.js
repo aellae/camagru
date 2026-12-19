@@ -8,7 +8,7 @@ const when = (iso) => `${new Date(iso).toLocaleString('en-GB', { dateStyle: 'med
 const short = (iso) => new Date(iso).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'UTC' });
 
 const shot = (ctx, photo) => html`<li class="shot">
-<img src="/photos/${photo.filename}" width="160" height="120" loading="lazy" alt="Your photograph from ${when(photo.created_at)}">
+<img src="/photos/${photo.filename}" width="160" height="120" loading="lazy" alt="${photo.headline ? `${photo.headline}, your photograph` : `Your photograph from ${when(photo.created_at)}`}" title="${photo.headline ?? ''}">
 <div class="shot__bar">
 <time datetime="${photo.created_at}" title="${when(photo.created_at)}">${short(photo.created_at)}</time>
 <form action="/photos/${photo.id}/delete" method="post" data-confirm="Delete this photograph for good?">${csrfField(ctx)}<button class="shot__delete" type="submit">Delete</button></form>
@@ -44,6 +44,11 @@ ${csrfField(ctx)}
 ${overlays.map((o) => html`<label class="overlay"><input type="radio" name="overlay" value="${o.id}"><span class="overlay__thumb"><img src="/overlays/${o.id}.png" width="160" height="120" alt=""></span><span class="overlay__name">${o.name}</span></label>`)}
 </div>
 </fieldset>
+<div class="field field--headline">
+<label for="headline">Headline (optional)</label>
+<input id="headline" name="headline" type="text" maxlength="80" autocomplete="off" placeholder="Cat Launched Into Orbit, Crowds Cheer">
+<p class="field__hint">A newspaper-style headline for your photograph, up to 80 characters.</p>
+</div>
 <fieldset class="process">
 <legend>Printing Process</legend>
 <div class="process__row">

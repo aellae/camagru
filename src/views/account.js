@@ -11,7 +11,7 @@ const accountName = (user) => html`<input type="text" name="account_name" value=
 export const profilePage = (ctx, user, { errors = {}, values = {} } = {}) => layout({
   ctx, active: 'profile', title: 'Your account',
   body: html`<h1 class="headline">Your Account</h1>
-<p class="deck">Signed in as ${user.username}. Change your details below.</p>
+<p class="deck">Signed in as ${user.username}. Change your details below, or <a href="/u/${user.username}">see your public page</a>.</p>
 <div class="stack">
 <form class="card form" action="/profile/username" method="post" novalidate>
 <h2>Username</h2>${csrfField(ctx)}${formError(errors.usernameForm)}

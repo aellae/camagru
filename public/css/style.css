@@ -195,3 +195,13 @@ a:hover { color: var(--ink); }
 .process__option span { display: inline-flex; align-items: center; min-height: 44px; padding: 0 16px; border: 1.5px solid var(--ink); font: 13px var(--type); letter-spacing: 1px; text-transform: uppercase; }
 .process__option input:checked + span { background: var(--ink); color: var(--paper); }
 .process__option input:focus-visible + span { outline: 3px solid var(--red); outline-offset: 2px; }
+
+/* Headlines and member pages */
+.plate__title { margin: 0; padding: 10px 12px 8px; font: 900 21px/1.1 var(--head); border-bottom: 1px solid var(--ink); overflow-wrap: anywhere; }
+.plate__title a { color: var(--ink); text-decoration: none; }
+.plate__title a:hover { text-decoration: underline; }
+.plate__by a { color: inherit; }
+.headline--photo { font-size: clamp(30px, 6vw, 52px); max-width: 680px; margin: 8px 0 4px; overflow-wrap: anywhere; }
+.headline-form { margin-top: 20px; max-width: 680px; }
+.field--headline { margin: 16px 0 0; }
+.field--headline input { font: inherit; min-height: 44px; padding: 0 10px; border: 1.5px solid var(--ink); background: #fffaf0; color: var(--ink); }
