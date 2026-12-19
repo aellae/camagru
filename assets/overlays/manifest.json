@@ -1,0 +1,7 @@
+[
+  { "id": "top-hat", "name": "Top hat", "file": "top-hat.png" },
+  { "id": "spectacles", "name": "Spectacles", "file": "spectacles.png" },
+  { "id": "border", "name": "Border", "file": "border.png" },
+  { "id": "cat-ears", "name": "Cat ears", "file": "cat-ears.png" },
+  { "id": "moustache", "name": "Moustache", "file": "moustache.png" }
+]

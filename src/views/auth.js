@@ -1,0 +1,91 @@
+import { html } from '../core/view.js';
+import { layout } from './layout.js';
+import { csrfField } from './helpers.js';
+import { field, formError } from './forms.js';
+import { PASSWORD_RULES } from '../core/validate.js';
+
+const rules = html`<ul class="rules">${PASSWORD_RULES.map((r) => html`<li>${r}</li>`)}</ul>`;
+
+export const registerPage = (ctx, { values = {}, errors = {} } = {}) => layout({
+  ctx, active: 'register', title: 'Subscribe',
+  body: html`<h1 class="headline">Subscribe to the Gazette</h1>
+<p class="deck">One account, one email address, one very fine username. We send a confirmation link before the account opens.</p>
+<form class="card form" action="/register" method="post" novalidate>
+${csrfField(ctx)}${formError(errors.form)}
+${field({ label: 'Username', name: 'username', value: values.username, error: errors.username, autocomplete: 'username', maxlength: 30, hint: '3 to 30 letters, numbers or underscores.' })}
+${field({ label: 'Email address', name: 'email', type: 'email', value: values.email, error: errors.email, autocomplete: 'email' })}
+${field({ label: 'Password', name: 'password', type: 'password', error: errors.password, autocomplete: 'new-password', maxlength: 128 })}
+${rules}
+<button class="btn btn--primary" type="submit">Create account</button>
+<p class="form__alt">Already a subscriber? <a href="/login">Sign in</a></p>
+</form>`,
+});
+
+export const checkInboxPage = (ctx) => layout({
+  ctx, title: 'Check your inbox',
+  body: html`<h1 class="headline">Check Your Inbox</h1>
+<p class="deck">If that address can open an account, a message is on its way. Open the link inside within 24 hours to activate it.</p>
+<p><a href="/login">Back to sign in</a></p>`,
+});
+
+export const loginPage = (ctx, { values = {}, error = null, unverified = false } = {}) => layout({
+  ctx, active: 'login', title: 'Sign in',
+  body: html`<h1 class="headline">Subscribers, Sign In</h1>
+<p class="deck">Sign in to take photographs, applaud and write to the editor.</p>
+<form class="card form" action="/login" method="post" novalidate>
+${csrfField(ctx)}${formError(error)}
+${unverified ? html`<p class="notice notice--error">This account is not confirmed yet. <a href="/resend">Send the confirmation link again.</a></p>` : ''}
+${field({ label: 'Username', name: 'username', value: values.username, autocomplete: 'username', maxlength: 30 })}
+${field({ label: 'Password', name: 'password', type: 'password', autocomplete: 'current-password', maxlength: 128 })}
+<button class="btn btn--primary" type="submit">Sign in</button>
+<p class="form__alt"><a href="/forgot">Forgot your password?</a> &middot; <a href="/register">Create an account</a></p>
+</form>`,
+});
+
+export const resendPage = (ctx, { values = {}, error = null } = {}) => layout({
+  ctx, title: 'Confirm your account',
+  body: html`<h1 class="headline">Confirm Your Account</h1>
+<p class="deck">Enter your email address and we will send the confirmation link again.</p>
+<form class="card form" action="/resend" method="post" novalidate>
+${csrfField(ctx)}
+${field({ label: 'Email address', name: 'email', type: 'email', value: values.email, error, autocomplete: 'email' })}
+<button class="btn btn--primary" type="submit">Send the link</button>
+</form>`,
+});
+
+export const forgotPage = (ctx, { values = {}, error = null } = {}) => layout({
+  ctx, title: 'Forgot password',
+  body: html`<h1 class="headline">Forgot Your Password?</h1>
+<p class="deck">Enter your email address. If it belongs to an account, we send a link to choose a new password.</p>
+<form class="card form" action="/forgot" method="post" novalidate>
+${csrfField(ctx)}
+${field({ label: 'Email address', name: 'email', type: 'email', value: values.email, error, autocomplete: 'email' })}
+<button class="btn btn--primary" type="submit">Send the link</button>
+</form>`,
+});
+
+export const forgotSentPage = (ctx) => layout({
+  ctx, title: 'Check your inbox',
+  body: html`<h1 class="headline">Check Your Inbox</h1>
+<p class="deck">If that address belongs to an account, a message is on its way. The link works once and expires in one hour.</p>
+<p><a href="/login">Back to sign in</a></p>`,
+});
+
+export const resetPage = (ctx, { token, error = null } = {}) => layout({
+  ctx, title: 'Choose a new password',
+  body: html`<h1 class="headline">Choose a New Password</h1>
+<form class="card form" action="/reset/${token}" method="post" novalidate>
+${csrfField(ctx)}
+${field({ label: 'New password', name: 'password', type: 'password', error, autocomplete: 'new-password', maxlength: 128 })}
+${rules}
+${field({ label: 'Repeat the password', name: 'password2', type: 'password', autocomplete: 'new-password', maxlength: 128 })}
+<button class="btn btn--primary" type="submit">Save password</button>
+</form>`,
+});
+
+export const resetInvalidPage = (ctx) => layout({
+  ctx, title: 'Link expired',
+  body: html`<h1 class="headline">Link Expired</h1>
+<p class="deck">That reset link is invalid or has already been used.</p>
+<p><a href="/forgot">Request a new link</a></p>`,
+});

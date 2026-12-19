@@ -1,0 +1,61 @@
+import { html } from '../core/view.js';
+import { layout } from './layout.js';
+import { csrfField } from './helpers.js';
+import { csrfToken } from '../core/csrf.js';
+
+const when = (iso) => `${new Date(iso).toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'UTC' })} UTC`;
+
+const short = (iso) => new Date(iso).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'UTC' });
+
+const shot = (ctx, photo) => html`<li class="shot">
+<img src="/photos/${photo.filename}" width="160" height="120" loading="lazy" alt="Your photograph from ${when(photo.created_at)}">
+<div class="shot__bar">
+<time datetime="${photo.created_at}" title="${when(photo.created_at)}">${short(photo.created_at)}</time>
+<form action="/photos/${photo.id}/delete" method="post" data-confirm="Delete this photograph for good?">${csrfField(ctx)}<button class="shot__delete" type="submit">Delete</button></form>
+</div>
+</li>`;
+
+export const studioPage = (ctx, { overlays, photos }) => layout({
+  ctx, active: 'studio', title: 'Studio', scripts: ['/js/studio.js'],
+  body: html`<h1 class="headline">The Studio</h1>
+<p class="deck">Choose an overlay from the catalogue, strike a pose, and the press does the rest. The final photograph is composed on the server.</p>
+<div class="studio" data-csrf="${csrfToken(ctx)}" data-endpoint="/photos">
+<section class="studio__main" aria-label="Camera and overlays">
+<figure class="viewfinder">
+<div class="viewfinder__frame">
+<video id="camera" autoplay playsinline muted></video>
+<img id="overlay-preview" alt="" hidden width="640" height="480">
+<p class="viewfinder__status" id="status" role="status" aria-live="polite">Starting the camera&hellip;</p>
+</div>
+<figcaption>Fig. 1. The live view, with your chosen overlay in place.</figcaption>
+</figure>
+<form id="studio-form" action="/photos" method="post" enctype="multipart/form-data">
+${csrfField(ctx)}
+<fieldset class="catalogue">
+<legend>Catalogue of Overlays</legend>
+<div class="catalogue__grid">
+${overlays.map((o) => html`<label class="overlay"><input type="radio" name="overlay" value="${o.id}"><span class="overlay__thumb"><img src="/overlays/${o.id}.png" width="160" height="120" alt=""></span><span class="overlay__name">${o.name}</span></label>`)}
+</div>
+</fieldset>
+<div class="offer">
+<div class="offer__text"><strong>Special Offer</strong><span>One photograph, postpaid, entirely free.</span></div>
+<div class="offer__actions">
+<button type="button" id="capture" class="btn btn--primary" disabled>Take photo</button>
+</div>
+<div class="upload">
+<label for="image">No webcam? Upload a PNG instead</label>
+<div class="upload__row"><input type="file" id="image" name="image" accept="image/png"><button type="submit" class="btn">Upload</button></div>
+<p class="field__hint">PNG only, up to 8 MB. It is cropped to 4:3 and the overlay is added on the server.</p>
+</div>
+</div>
+</form>
+<canvas id="snapshot" width="640" height="480" hidden></canvas>
+</section>
+<aside class="studio__side" aria-labelledby="back-numbers">
+<div class="side__head"><h2 id="back-numbers">Back Numbers</h2><span><span id="photo-count">${photos.length}</span> on file</span></div>
+<p class="side__empty" id="no-photos"${photos.length ? ' hidden' : ''}>Nothing on file yet. Your first photograph will appear here.</p>
+<ul class="shots" id="shots">${photos.map((p) => shot(ctx, p))}</ul>
+<p class="field__hint">Only you can delete your photographs. Each one also appears in the public gallery.</p>
+</aside>
+</div>`,
+});

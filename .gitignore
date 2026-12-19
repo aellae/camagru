@@ -1,0 +1,12 @@
+# secrets
+.env
+
+# runtime data
+data/
+storage/uploads/*
+!storage/uploads/.gitkeep
+
+# misc
+node_modules/
+.DS_Store
+*.log

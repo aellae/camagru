@@ -1,0 +1,91 @@
+import { writeFile, rm } from 'node:fs/promises';
+import { join } from 'node:path';
+import { randomBytes } from 'node:crypto';
+import { sendJson, redirect, wantsJson } from '../core/http.js';
+import { sendFile } from '../core/static.js';
+import { composePhoto } from '../core/image.js';
+import { PngError } from '../core/png.js';
+import { guard } from '../core/throttle.js';
+import * as images from '../models/images.js';
+
+const FILE_NAME = /^[a-f0-9]{32}\.png$/;
+const OVERLAY_NAME = /^([a-z0-9-]+)\.png$/;
+const notFound = () => Object.assign(new Error('Not found'), { status: 404 });
+
+// Answers a failed action: JSON for fetch() callers, flash message and redirect for plain forms.
+function reject(ctx, status, message) {
+  if (wantsJson(ctx.req)) return sendJson(ctx.res, status, { error: message });
+  ctx.sessions.setFlash(ctx, { kind: 'error', text: message });
+  redirect(ctx.res, '/studio');
+}
+
+const describe = (row) => ({
+  id: row.id,
+  url: `/photos/${row.filename}`,
+  deleteUrl: `/photos/${row.id}/delete`,
+  createdAt: row.created_at,
+});
+
+// Serves a finished photograph. Only files that are in the database are ever served.
+export async function photoFile(ctx) {
+  const { name } = ctx.params;
+  if (!FILE_NAME.test(name) || !images.findByFilename(ctx.db, name)) throw notFound();
+  const sent = await sendFile(ctx.req, ctx.res, join(ctx.cfg.uploadsDir, name), {
+    type: 'image/png', cache: 'public, max-age=31536000, immutable',
+  });
+  if (!sent) throw notFound();
+}
+
+// Serves an overlay PNG (for the live preview and the catalogue).
+export async function overlayFile(ctx) {
+  const id = OVERLAY_NAME.exec(ctx.params.name)?.[1];
+  const overlay = id && ctx.overlays.get(id);
+  if (!overlay) throw notFound();
+  if (!(await sendFile(ctx.req, ctx.res, join(ctx.cfg.overlaysDir, overlay.file), { type: 'image/png' }))) throw notFound();
+}
+
+// One endpoint for both ways in: a webcam capture (sent by script) and a file upload (plain form).
+export async function createPhoto(ctx) {
+  if (!ctx.user) return reject(ctx, 401, 'Please sign in first.');
+  guard(ctx, `photo:${ctx.user.id}`, 60);
+  ctx.throttle.add(`photo:${ctx.user.id}`, 10 * 60_000);
+  const overlay = ctx.overlays.get(String(ctx.form.overlay ?? ''));
+  if (!overlay) return reject(ctx, 400, 'Choose an overlay first.');
+  const file = ctx.files.image;
+  if (!file) return reject(ctx, 400, 'Choose a PNG image first.');
+
+  let png;
+  try {
+    png = composePhoto(file.data, overlay.image); // decode, crop, resize, overlay, re-encode
+  } catch (err) {
+    if (err instanceof PngError) return reject(ctx, 400, err.message);
+    throw err;
+  }
+
+  const filename = `${randomBytes(16).toString('hex')}.png`;
+  const path = join(ctx.cfg.uploadsDir, filename);
+  await writeFile(path, png, { flag: 'wx' });
+  let id;
+  try {
+    id = images.createImage(ctx.db, { userId: ctx.user.id, filename });
+  } catch (err) {
+    await rm(path, { force: true });
+    throw err;
+  }
+
+  if (wantsJson(ctx.req)) return sendJson(ctx.res, 201, describe(images.findByFilename(ctx.db, filename)));
+  ctx.sessions.setFlash(ctx, { kind: 'ok', text: 'Your photograph is filed in the gallery.' });
+  redirect(ctx.res, '/studio');
+}
+
+// Users can delete only their own photographs. Someone else's id looks exactly like a missing one.
+export async function deletePhoto(ctx) {
+  if (!ctx.user) return reject(ctx, 401, 'Please sign in first.');
+  if (!/^\d{1,12}$/.test(ctx.params.id)) throw notFound();
+  const filename = images.deleteOwned(ctx.db, Number(ctx.params.id), ctx.user.id);
+  if (!filename) throw notFound();
+  await rm(join(ctx.cfg.uploadsDir, filename), { force: true });
+  if (wantsJson(ctx.req)) return sendJson(ctx.res, 200, { ok: true });
+  ctx.sessions.setFlash(ctx, { kind: 'ok', text: 'The photograph is deleted.' });
+  redirect(ctx.res, '/studio');
+}

@@ -1,0 +1,132 @@
+import { decodePng, encodePng } from './png.js';
+
+// Every stored photograph is exactly this size (4:3), whatever was uploaded.
+export const PHOTO_WIDTH = 640;
+export const PHOTO_HEIGHT = 480;
+
+// Draws transparent pixels onto a solid background, in place. Result is fully opaque.
+export function flatten(rgba, background = [255, 255, 255]) {
+  for (let i = 0; i < rgba.length; i += 4) {
+    const a = rgba[i + 3];
+    if (a === 255) continue;
+    for (let c = 0; c < 3; c++) rgba[i + c] = Math.round((rgba[i + c] * a + background[c] * (255 - a)) / 255);
+    rgba[i + 3] = 255;
+  }
+}
+
+// For each destination index: which source samples contribute, and how much.
+// Shrinking averages the covered source area (no aliasing); enlarging interpolates linearly.
+function axisWeights(srcStart, srcSize, dstSize, minIdx, maxIdx) {
+  const scale = srcSize / dstSize;
+  const out = [];
+  for (let i = 0; i < dstSize; i++) {
+    if (scale >= 1) {
+      const from = srcStart + i * scale;
+      const to = from + scale;
+      const first = Math.max(Math.floor(from), minIdx);
+      const last = Math.min(Math.ceil(to) - 1, maxIdx);
+      const weights = [];
+      for (let s = first; s <= last; s++) weights.push((Math.min(s + 1, to) - Math.max(s, from)) / scale);
+      out.push({ first, weights });
+    } else {
+      const center = srcStart + (i + 0.5) * scale - 0.5;
+      const lo = Math.floor(center);
+      const t = center - lo;
+      const a = Math.min(Math.max(lo, minIdx), maxIdx);
+      const b = Math.min(Math.max(lo + 1, minIdx), maxIdx);
+      out.push(a === b ? { first: a, weights: [1] } : { first: a, weights: [1 - t, t], second: b });
+    }
+  }
+  return out;
+}
+
+// Crops the largest centered region with the target aspect ratio ("cover"), then resamples it
+// to dstW x dstH. Input and output are opaque RGBA buffers.
+export function coverResize({ width, height, data }, dstW, dstH) {
+  let cropW = width;
+  let cropH = (width * dstH) / dstW;
+  if (cropH > height) { cropH = height; cropW = (height * dstW) / dstH; }
+  const left = (width - cropW) / 2;
+  const top = (height - cropH) / 2;
+
+  const firstCol = Math.max(0, Math.floor(left));
+  const lastCol = Math.min(width - 1, Math.ceil(left + cropW) - 1);
+  const firstRow = Math.max(0, Math.floor(top));
+  const lastRow = Math.min(height - 1, Math.ceil(top + cropH) - 1);
+  const xs = axisWeights(left, cropW, dstW, firstCol, lastCol);
+  const ys = axisWeights(top, cropH, dstH, firstRow, lastRow);
+
+  // Horizontal pass over the rows we need, then vertical pass.
+  const stage = new Float32Array(dstW * (lastRow - firstRow + 1) * 4);
+  for (let y = firstRow; y <= lastRow; y++) {
+    const rowBase = y * width * 4;
+    const stageBase = (y - firstRow) * dstW * 4;
+    for (let x = 0; x < dstW; x++) {
+      const { first, weights, second } = xs[x];
+      let r = 0; let g = 0; let b = 0;
+      if (second === undefined) {
+        for (let k = 0; k < weights.length; k++) {
+          const p = rowBase + (first + k) * 4;
+          r += data[p] * weights[k]; g += data[p + 1] * weights[k]; b += data[p + 2] * weights[k];
+        }
+      } else {
+        const p = rowBase + first * 4;
+        const q = rowBase + second * 4;
+        r = data[p] * weights[0] + data[q] * weights[1];
+        g = data[p + 1] * weights[0] + data[q + 1] * weights[1];
+        b = data[p + 2] * weights[0] + data[q + 2] * weights[1];
+      }
+      const s = stageBase + x * 4;
+      stage[s] = r; stage[s + 1] = g; stage[s + 2] = b;
+    }
+  }
+  const out = Buffer.alloc(dstW * dstH * 4);
+  for (let y = 0; y < dstH; y++) {
+    const { first, weights, second } = ys[y];
+    for (let x = 0; x < dstW; x++) {
+      let r = 0; let g = 0; let b = 0;
+      if (second === undefined) {
+        for (let k = 0; k < weights.length; k++) {
+          const s = ((first + k - firstRow) * dstW + x) * 4;
+          r += stage[s] * weights[k]; g += stage[s + 1] * weights[k]; b += stage[s + 2] * weights[k];
+        }
+      } else {
+        const s = ((first - firstRow) * dstW + x) * 4;
+        const t = ((second - firstRow) * dstW + x) * 4;
+        r = stage[s] * weights[0] + stage[t] * weights[1];
+        g = stage[s + 1] * weights[0] + stage[t + 1] * weights[1];
+        b = stage[s + 2] * weights[0] + stage[t + 2] * weights[1];
+      }
+      const o = (y * dstW + x) * 4;
+      out[o] = Math.round(r); out[o + 1] = Math.round(g); out[o + 2] = Math.round(b); out[o + 3] = 255;
+    }
+  }
+  return { width: dstW, height: dstH, data: out };
+}
+
+// Alpha-composites `overlay` over `base` ("source over"), in place on base. Same dimensions required.
+export function overlayOver(base, overlay) {
+  if (base.width !== overlay.width || base.height !== overlay.height) throw new Error('Overlay size does not match the photograph.');
+  const b = base.data;
+  const o = overlay.data;
+  for (let i = 0; i < o.length; i += 4) {
+    const a = o[i + 3];
+    if (a === 0) continue;
+    if (a === 255) { b[i] = o[i]; b[i + 1] = o[i + 1]; b[i + 2] = o[i + 2]; continue; }
+    const inv = 255 - a;
+    b[i] = (o[i] * a + b[i] * inv + 127) / 255 | 0;
+    b[i + 1] = (o[i + 1] * a + b[i + 1] * inv + 127) / 255 | 0;
+    b[i + 2] = (o[i + 2] * a + b[i + 2] * inv + 127) / 255 | 0;
+  }
+  return base;
+}
+
+// The whole server-side pipeline: uploaded or captured PNG bytes in, finished PNG bytes out.
+// Throws PngError for anything that is not an acceptable PNG.
+export function composePhoto(pngBytes, overlay) {
+  const source = decodePng(pngBytes);
+  flatten(source.data, [255, 255, 255]);
+  const photo = coverResize(source, PHOTO_WIDTH, PHOTO_HEIGHT);
+  overlayOver(photo, overlay);
+  return encodePng(photo, { alpha: false });
+}

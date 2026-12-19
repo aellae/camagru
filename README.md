@@ -1,0 +1,90 @@
+# Camagru
+
+Web app for taking webcam photos, adding overlays on the server, and sharing them in a public gallery with likes and comments. Built with **Node.js built-in modules only (zero npm dependencies)** and vanilla HTML, CSS and JavaScript, styled as an old newspaper, *The Camagru Gazette*.
+
+## Run (one command)
+
+```sh
+docker compose up --build
+```
+
+That is all, even on a fresh clone with no `.env`:
+
+- App: http://localhost:8088
+- Mail catcher, where every email the app sends shows up (confirmation links, resets, comment notices): http://localhost:8025
+
+To change settings, copy `.env.example` to `.env` (git-ignored) and edit it. Docker Compose reads it automatically.
+
+| Variable | Default | Meaning |
+|----------|---------|---------|
+| `WEB_PORT` | `8088` | Port on your machine |
+| `BASE_URL` | `http://localhost:8088` | Used in emailed links. An `https://` URL also turns on Secure `__Host-` cookies and HSTS |
+| `SESSION_SECRET` | generated | 32+ characters. If empty, the server creates one on first start in the data volume (`data/session-secret`, mode 0600) |
+| `SMTP_HOST`, `SMTP_PORT` | `mail`, `1025` | Mail server (the Mailpit container by default) |
+| `MAIL_FROM` | `Camagru Gazette <no-reply@camagru.local>` | Sender address |
+
+Data lives in two Docker volumes (`db-data`, `uploads`). `docker compose down -v` wipes them.
+
+Without Docker (Node 22.13+): `cp .env.example .env`, set `SMTP_HOST=localhost`, then `npm start`.
+
+## Tests
+
+```sh
+npm test   # node:test, no dependencies, 136 tests
+```
+
+Covers HTML escaping, routing, schema, sessions and CSRF, SMTP, accounts, the PNG decoder and encoder (all color types and depths, interlacing, hostile files), the image pipeline, uploads, gallery, likes, comments, and a security suite (SQL injection, traversal, throttling, headers, authorization).
+
+## Layout
+
+```
+src/server.js        entry point
+src/app.js           builds the server: sessions, CSRF guard on every POST, throttling, error pages
+src/routes.js        route table
+src/core/            env, router, http, static files, sqlite, html templating, sessions, csrf,
+                     crypto, throttle, mail (SMTP client), png (decoder/encoder), image
+                     (crop, resize, overlay), multipart, overlays
+src/controllers/     request handlers: auth, account, studio, photos, gallery
+src/models/          database access: users, images, gallery
+src/views/           page templates (escaped by default)
+public/              static css and js, the only directory served as-is
+migrations/          *.sql applied in order at startup
+assets/overlays/     overlay PNGs (640x480, with alpha) and manifest.json
+design/              overlay SVG sources (tools/render-overlays.sh) and visual references
+storage/uploads/     finished photographs, outside the web root, served only if they are in the database
+test/                node:test suites
+```
+
+## Security summary
+
+- Passwords: scrypt with a random salt per user. Tokens (email confirmation, reset, session) are random, expire, and are stored only as hashes.
+- Every SQL value is a bound parameter. Every template value is HTML-escaped by default.
+- Every POST needs the session's CSRF token and a matching `Origin`. Cookies are HttpOnly and SameSite=Lax.
+- Uploads are decoded by our own strict PNG reader and re-encoded, so nothing the user sent is ever stored or served as is. Size, dimension and decompression limits apply. A user can only delete their own photos.
+- Login, password prompts, reset emails, signup, comments and photo creation are rate limited (in memory, `src/core/throttle.js`).
+- CSP, `nosniff`, frame denial, referrer and cross-origin policies on every response. Secrets live only in `.env` or the data volume, never in git or the image.
+
+## Defense notes
+
+**No libraries.** `package.json` has no dependencies. The only imports are Node core modules, and each has a PHP standard-library counterpart:
+
+| Used here | PHP equivalent |
+|-----------|----------------|
+| `node:http` server | built-in web server, `$_SERVER`, `header()`, `setcookie()` |
+| `node:sqlite` | PDO / SQLite3 |
+| `randomBytes`, `createHmac`, `createHash`, `timingSafeEqual` | `random_bytes`, `hash_hmac`, `hash`, `hash_equals` |
+| `scrypt` | `password_hash` (bcrypt or argon2). Node has no bcrypt, so scrypt is the closest built-in |
+| `zlib` inflate, deflate, `crc32` | `gzinflate`, `gzdeflate`, `crc32` |
+| `node:net` (SMTP client) | `fsockopen`, `stream_socket_client` (or `mail()`) |
+| `node:fs`, `node:path` | `file_put_contents`, `basename`, ... |
+| own PNG decoder and encoder | GD (`imagecreatefrompng`, `imagecopy`). We wrote it by hand on top of zlib |
+
+**Where the rules show up**
+- *Final image made server-side:* `POST /photos` receives the raw frame, then `composePhoto` crops, resizes, overlays and encodes it (`src/core/image.js`). The browser only sends the camera frame and the overlay name.
+- *Capture button inactive until an overlay is chosen:* `public/js/studio.js` keeps `disabled` set. The server also rejects a missing or unknown overlay.
+- *Quiet consoles:* mistyped forms re-render with status 200 (browsers log every 4xx page as an error). Genuine faults keep real statuses (404, 403 CSRF, 429 lockout). The server logs only unexpected 500s.
+- *Browsers:* tested in current Chrome. The code uses `fetch`, `canvas.toBlob` and CSS grid, so it targets current browsers rather than Chrome 46 or Firefox 41.
+
+## Bonus
+
+Done: live overlay preview on the webcam feed. The remaining ideas are in `ROADMAP.md`, Phase 7.

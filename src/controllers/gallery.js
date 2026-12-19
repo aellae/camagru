@@ -1,0 +1,97 @@
+import { sendHtml, redirect } from '../core/http.js';
+import * as gallery from '../models/gallery.js';
+import * as mails from '../views/mails.js';
+import { guard } from '../core/throttle.js';
+import { galleryPage, photoPage } from '../views/gallery.js';
+
+const notFound = () => Object.assign(new Error('Not found'), { status: 404 });
+const ID = /^[1-9]\d{0,11}$/;
+const MAX_COMMENT = 500;
+
+const idOf = (ctx) => {
+  if (!ID.test(ctx.params.id)) throw notFound();
+  return Number(ctx.params.id);
+};
+
+// Where to go after a like or comment: only our own gallery pages are allowed (no open redirect).
+const BACK = /^(\/(\?page=[1-9]\d{0,5})?|\/gallery\/[1-9]\d{0,11})$/;
+const backTo = (ctx, id) => {
+  const wanted = String(ctx.form.back ?? '');
+  return BACK.test(wanted) ? wanted : `/gallery/${id}`;
+};
+
+// "/" and "/?page=N": the public front page. page must be a plain positive integer in range.
+export function home(ctx) {
+  const raw = ctx.url.searchParams.get('page');
+  if (raw !== null && !/^[1-9]\d{0,5}$/.test(raw)) throw notFound();
+  const number = raw === null ? 1 : Number(raw);
+  const total = gallery.countAll(ctx.db);
+  const pages = Math.max(1, Math.ceil(total / gallery.PER_PAGE));
+  // A page that no longer exists (photos were deleted since the link was made) goes to the last one.
+  if (number > pages) return redirect(ctx.res, pages === 1 ? '/' : `/?page=${pages}`);
+  sendHtml(ctx.res, 200, galleryPage(ctx, { photos: gallery.page(ctx.db, ctx.user?.id, number), number, pages, total }));
+}
+
+export function photo(ctx) {
+  const row = gallery.find(ctx.db, ctx.user?.id, idOf(ctx));
+  if (!row) throw notFound();
+  sendHtml(ctx.res, 200, photoPage(ctx, { photo: row, comments: gallery.commentsFor(ctx.db, row.id) }));
+}
+
+// Likes and comments are for signed-in users. Anyone else is sent to sign in.
+function needMember(ctx) {
+  if (ctx.user) return false;
+  ctx.sessions.setFlash(ctx, { kind: 'error', text: 'Please sign in to like or comment.' });
+  redirect(ctx.res, '/login');
+  return true;
+}
+
+const existing = (ctx) => {
+  const id = idOf(ctx);
+  if (!gallery.find(ctx.db, null, id)) throw notFound();
+  return id;
+};
+
+export function like(ctx) {
+  if (needMember(ctx)) return;
+  const id = existing(ctx);
+  gallery.like(ctx.db, ctx.user.id, id);
+  redirect(ctx.res, backTo(ctx, id));
+}
+
+export function unlike(ctx) {
+  if (needMember(ctx)) return;
+  const id = existing(ctx);
+  gallery.unlike(ctx.db, ctx.user.id, id);
+  redirect(ctx.res, backTo(ctx, id));
+}
+
+export async function comment(ctx) {
+  if (needMember(ctx)) return;
+  const id = existing(ctx);
+  const body = String(ctx.form.body ?? '').replace(/\r\n?/g, '\n').trim();
+  if (!body) {
+    ctx.sessions.setFlash(ctx, { kind: 'error', text: 'Write something before you send your comment.' });
+    return redirect(ctx.res, `/gallery/${id}#comments`);
+  }
+  if ([...body].length > MAX_COMMENT) {
+    ctx.sessions.setFlash(ctx, { kind: 'error', text: `Comments are limited to ${MAX_COMMENT} characters.` });
+    return redirect(ctx.res, `/gallery/${id}#comments`);
+  }
+  guard(ctx, `comment:${ctx.user.id}`, 30);
+  ctx.throttle.add(`comment:${ctx.user.id}`, 10 * 60_000);
+  gallery.addComment(ctx.db, ctx.user.id, id, body);
+
+  // Tell the photographer, unless they switched it off or wrote the comment themselves.
+  const author = gallery.authorOf(ctx.db, id);
+  if (author && author.id !== ctx.user.id && author.notify_comments && author.verified) {
+    try {
+      await ctx.mailer.send({
+        to: author.email,
+        ...mails.newCommentMail({ username: author.username, commenter: ctx.user.username, body, url: `${ctx.cfg.baseUrl}/gallery/${id}#comments` }),
+      });
+    } catch { /* the comment is saved; delivery is best effort */ }
+  }
+  ctx.sessions.setFlash(ctx, { kind: 'ok', text: 'Your comment has been published.' });
+  redirect(ctx.res, `/gallery/${id}#comments`);
+}
