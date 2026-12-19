@@ -2,6 +2,7 @@ import { test, expect } from '@playwright/test';
 import { join } from 'node:path';
 
 const pick = (page, name) => page.locator('label.overlay', { hasText: name }).click();
+const JPEG = join(import.meta.dirname, '..', '..', 'design', 'references', 'daily-newspaper-1904.jpg');
 const PNG = join(import.meta.dirname, '..', '..', 'assets', 'overlays', 'border.png');
 
 test('the shutter stays disabled until an overlay is picked, and the overlay starts in its default spot', async ({ page }) => {
@@ -16,7 +17,7 @@ test('the shutter stays disabled until an overlay is picked, and the overlay sta
   await expect(page.locator('#placer')).toBeVisible();
   await expect(capture).toBeEnabled(); // the fake camera is running
   await expect(page.locator('#capture-hint')).toHaveText('Ready when you are.');
-  await expect(page.locator('#place-cy')).toHaveValue('0.57'); // the hat sits a little lower than centre
+  await expect(page.locator('#place-cy')).toHaveValue('0.53'); // the spectacles sit a little lower than centre (see manifest.json)
 
   await capture.click();
   await expect(page.locator('#result')).toBeVisible();
@@ -121,10 +122,20 @@ test('a non-PNG file is refused when chosen, with a visible notice, and Upload s
   expect(await page.evaluate(() => scrollY)).toBe(0); // the page does not jump on load
   await pick(page, 'Border');
   await page.locator('#image').setInputFiles({ name: 'doc.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4') });
-  await expect(page.locator('#upload-error')).toContainText('PNG files only');
+  await expect(page.locator('#upload-error')).toContainText('Please choose a picture');
   await expect(page.locator('#upload-send')).toBeDisabled();
   await expect(page.locator('#upload-preview')).toBeHidden();
   await expect(page.locator('#upload-name')).toHaveText('No file chosen');
+});
+
+test('a JPEG upload is converted by the browser and composed on the server', async ({ page }) => {
+  await page.goto('/studio');
+  await pick(page, 'Border');
+  await page.locator('#image').setInputFiles(JPEG);
+  await expect(page.locator('#upload-error')).toBeHidden();
+  await expect(page.locator('#upload-send')).toBeEnabled();
+  await page.locator('#upload-send').click();
+  await expect(page.getByRole('link', { name: 'View in the gallery' })).toBeVisible();
 });
 
 test('comments: posting, then deleting inline clears the old message', async ({ page }) => {

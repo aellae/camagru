@@ -23,10 +23,11 @@ async function member(app, username = 'mira_k') {
   return b;
 }
 const tokenOf = async (b) => csrfFrom((await b.request('/studio')).text);
-const upload = async (b, { overlay = 'spectacles', png, name = 'a.png', json = false, token } = {}) => {
+const upload = async (b, { overlay = 'spectacles', png, name = 'a.png', json = false, token, orientation } = {}) => {
   const t = token ?? await tokenOf(b);
   const body = new FormData();
   if (overlay !== null) body.append('overlay', overlay);
+  if (orientation !== undefined) body.append('orientation', orientation);
   if (png) body.append('image', new Blob([png]), name);
   const headers = json ? { 'x-csrf-token': t, accept: 'application/json' } : {};
   if (!json) body.append('_csrf', t);
@@ -53,7 +54,7 @@ test('studio page: overlays, disabled capture button, upload fallback, script, t
   assert.equal((page.match(/name="overlay"/g) || []).length, 23); // no "No overlay" choice
   assert.doesNotMatch(page, /name="overlay"[^>]*checked/); // nothing preselected, so capture starts disabled
   assert.match(page, /<button type="button" id="capture" class="btn btn--primary" disabled title="Choose an overlay first">/);
-  assert.match(page, /<input class="filebtn__input" type="file" id="image" name="image" accept="image\/png">/);
+  assert.match(page, /<input class="filebtn__input" type="file" id="image" name="image" accept="image\/png,image\/jpeg,image\/webp,image\/gif">/);
   assert.match(page, /<form id="studio-form" action="\/photos" method="post" enctype="multipart\/form-data">/);
   assert.match(page, /<script src="\/js\/studio.js" defer><\/script>/);
   assert.match(page, /data-csrf="[A-Za-z0-9_-]{43}"/);
@@ -319,5 +320,20 @@ test('printing process: whitelisted, applied on the server, unknown names refuse
     assert.match(JSON.parse(res.text).error, /printing process/i);
   }
   assert.equal(rows(app), before);
+  await app.stop();
+});
+
+test('portrait: the photograph is 480x640, the portrait overlay is served, bad shapes are refused', async () => {
+  const app = await startAccountApp();
+  const b = await member(app);
+  const overlay = await b.request('/overlays/border.portrait.png');
+  assert.equal(overlay.status, 200);
+  assert.equal(overlay.headers.get('content-type'), 'image/png');
+  const res = await upload(b, { overlay: 'border', png: solidPng(300, 300, [30, 120, 200, 255]), json: true, orientation: 'portrait' });
+  assert.equal(res.status, 201);
+  const out = decodePng(readFileSync(join(app.cfg.uploadsDir, res.json().url.split('/').pop())));
+  assert.deepEqual([out.width, out.height], [480, 640]);
+  const bad = await upload(b, { overlay: 'border', png: solidPng(30, 30, [1, 2, 3, 255]), json: true, orientation: 'diagonal' });
+  assert.equal(bad.status, 400);
   await app.stop();
 });

@@ -29,7 +29,7 @@ ${csrfField(ctx)}
 <fieldset class="catalogue step">
 <legend><span class="step__no">1</span> Choose an overlay</legend>
 <div class="catalogue__grid">
-${overlays.map((o) => html`<label class="overlay"><input type="radio" name="overlay" value="${o.id}" data-cx="${o.place.cx}" data-cy="${o.place.cy}" data-scale="${o.place.scale}" required><span class="overlay__thumb"><img src="/overlays/${o.id}.png" width="160" height="120" alt=""></span><span class="overlay__name">${o.name}</span></label>`)}
+${overlays.map((o) => html`<label class="overlay"><input type="radio" name="overlay" value="${o.id}" data-cx="${o.place.cx}" data-cy="${o.place.cy}" data-scale="${o.place.scale}" required><span class="overlay__thumb"><img src="/overlays/${o.id}.png" data-id="${o.id}" width="160" height="120" alt=""></span><span class="overlay__name">${o.name}</span></label>`)}
 </div>
 </fieldset>
 <section class="step" aria-labelledby="step-look">
@@ -49,6 +49,12 @@ ${[['none', 'Plain'], ['sepia', 'Sepia'], ['mono', 'Wire photo'], ['halftone', '
 </section>
 <section class="step" aria-labelledby="step-pose">
 <h2 class="step__title" id="step-pose"><span class="step__no">3</span> Strike a pose</h2>
+<fieldset class="process orientation">
+<legend class="vh">Shape of the photograph</legend>
+<div class="process__row">
+${[['landscape', 'Landscape'], ['portrait', 'Portrait']].map(([value, label]) => html`<label class="process__option"><input type="radio" name="orientation" value="${value}"${value === 'landscape' ? ' checked' : ''}><span>${label}</span></label>`)}
+</div>
+</fieldset>
 <figure class="viewfinder">
 <div class="viewfinder__frame">
 <video id="camera" autoplay playsinline muted disablepictureinpicture></video>
@@ -83,10 +89,10 @@ ${[['none', 'Plain'], ['sepia', 'Sepia'], ['mono', 'Wire photo'], ['halftone', '
 </div>
 </section>
 <section class="upload" id="upload-card" aria-labelledby="upload-title">
-<div class="upload__text"><strong id="upload-title">Or upload a picture</strong><span>Choose an overlay first, then pick a PNG: it appears in the viewfinder with the overlay on it. Drag the overlay onto the head or face before you press Upload.</span></div>
-<div class="upload__row"><label class="btn filebtn" for="image">Choose PNG file</label><input class="filebtn__input" type="file" id="image" name="image" accept="image/png"><span class="upload__name" id="upload-name">No file chosen</span><button type="submit" class="btn" id="upload-send">Upload</button><button type="button" class="btn" id="upload-clear" hidden>Use the camera instead</button></div>
+<div class="upload__text"><strong id="upload-title">Or upload a picture</strong><span>Choose an overlay first, then pick a picture: it appears in the viewfinder with the overlay on it. Drag the overlay onto the head or face before you press Upload.</span></div>
+<div class="upload__row"><label class="btn filebtn" for="image">Choose a picture</label><input class="filebtn__input" type="file" id="image" name="image" accept="image/png,image/jpeg,image/webp,image/gif"><span class="upload__name" id="upload-name">No file chosen</span><button type="submit" class="btn" id="upload-send">Upload</button><button type="button" class="btn" id="upload-clear" hidden>Use the camera instead</button></div>
 <p class="upload__error" id="upload-error" role="alert" hidden></p>
-<p class="field__hint">PNG only, up to 8 MB. It is cropped to 4:3 and the overlay is added on the server.</p>
+<p class="field__hint">PNG, JPEG, WebP or GIF. It is cropped to the shape you chose above and the overlay is added on the server.</p>
 </section>
 </form>
 <canvas id="snapshot" width="640" height="480" hidden></canvas>

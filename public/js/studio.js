@@ -40,6 +40,17 @@
   var uploadClear = document.getElementById('upload-clear');
   var uploadError = document.getElementById('upload-error');
   var MAX_UPLOAD = 8 * 1024 * 1024;
+  var MAX_SOURCE = 25 * 1024 * 1024; // JPEG and friends are shrunk and converted before sending
+  var MAX_SIDE = 2000;
+
+  // canvas.toBlob where it exists, a data URL decoded by hand in older browsers.
+  function toBlobPng(c, done) {
+    if (c.toBlob) { c.toBlob(done, 'image/png'); return; }
+    var bin = atob(c.toDataURL('image/png').split(',')[1]);
+    var bytes = new Uint8Array(bin.length);
+    for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    done(new Blob([bytes], { type: 'image/png' }));
+  }
   var result = document.getElementById('result');
   var resultImg = document.getElementById('result-img');
   var resultView = document.getElementById('result-view');
@@ -48,6 +59,7 @@
   var uploadUrl = null;
   var hintShown = false;
   var counting = false;
+  var portrait = false;
   var WIDTH = canvas.width;
   var HEIGHT = canvas.height;
   var stream = null;
@@ -70,10 +82,13 @@
     var overlay = selectedOverlay();
     preview.hidden = !overlay;
     placer.hidden = !overlay;
-    if (overlay && preview.dataset.id !== overlay.value) {
+    var variant = overlay ? overlay.value + (portrait ? '.portrait' : '') : '';
+    if (overlay && preview.dataset.variant !== variant) {
+      var newOverlay = preview.dataset.id !== overlay.value;
       preview.dataset.id = overlay.value;
-      preview.src = '/overlays/' + overlay.value + '.png';
-      place = { cx: Number(overlay.dataset.cx) || 0.5, cy: Number(overlay.dataset.cy) || 0.5, scale: Number(overlay.dataset.scale) || 1 };
+      preview.dataset.variant = variant;
+      preview.src = '/overlays/' + variant + '.png';
+      if (newOverlay) place = { cx: Number(overlay.dataset.cx) || 0.5, cy: Number(overlay.dataset.cy) || 0.5, scale: Number(overlay.dataset.scale) || 1 };
       applyPlace();
     }
     var picked = !!uploadUrl;
@@ -93,19 +108,40 @@
     else if (counting) hint.textContent = 'Hold still\u2026';
     else if (!overlay) hint.textContent = 'Choose an overlay to begin.';
     else if (picked) hint.textContent = 'Place the overlay, then press Upload below.';
-    else if (cameraFailed) hint.textContent = 'No camera. Upload a PNG instead, further down.';
+    else if (cameraFailed) hint.textContent = 'No camera. Upload a picture instead, further down.';
     else if (!stream) hint.textContent = 'Waiting for the camera\u2026';
     else hint.textContent = 'Ready when you are.';
   }
 
+  // Landscape (4:3) or portrait (3:4): the viewfinder, the snapshot canvas, the overlay and its thumbnails follow.
+  var frame = document.querySelector('.viewfinder__frame');
+  function applyOrientation() {
+    portrait = form.querySelector('input[name="orientation"]:checked').value === 'portrait';
+    WIDTH = portrait ? 480 : 640;
+    HEIGHT = portrait ? 640 : 480;
+    canvas.width = WIDTH;
+    canvas.height = HEIGHT;
+    frame.classList.toggle('viewfinder__frame--portrait', portrait);
+    form.dataset.orientation = portrait ? 'portrait' : 'landscape';
+    Array.prototype.forEach.call(form.querySelectorAll('.overlay__thumb img'), function (thumb) {
+      thumb.src = '/overlays/' + thumb.dataset.id + (portrait ? '.portrait' : '') + '.png';
+    });
+    sync();
+  }
+
   form.addEventListener('change', function (event) {
     if (event.target.name === 'overlay') sync();
+    if (event.target.name === 'orientation') applyOrientation();
   });
 
   function startCamera() {
+    var legacy = navigator.getUserMedia || navigator.webkitGetUserMedia || navigator.mozGetUserMedia;
+    if (!navigator.mediaDevices && legacy) {
+      navigator.mediaDevices = { getUserMedia: function (c) { return new Promise(function (ok, no) { legacy.call(navigator, c, ok, no); }); } };
+    }
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
       cameraFailed = true;
-      setStatus('This browser cannot open a camera. Upload a PNG instead.');
+      setStatus('This browser cannot open a camera. Upload a picture instead.');
       uploadCard.classList.add('upload--attention');
       sync();
       return;
@@ -131,7 +167,7 @@
           return;
         }
         cameraFailed = true;
-        setStatus('The camera is not available. Allow access in your browser, or upload a PNG instead.');
+        setStatus('The camera is not available. Allow access in your browser, or upload a picture instead.');
         uploadCard.classList.add('upload--attention');
         sync();
       });
@@ -158,7 +194,6 @@
 
   // The process is applied first, then the same newsprint treatment the gallery uses (see style.css).
   var LOOKS = { none: 'none', sepia: 'sepia(1)', mono: 'grayscale(1) contrast(1.15)', halftone: 'grayscale(1) contrast(1.8)' };
-  var frame = document.querySelector('.viewfinder__frame');
   form.addEventListener('change', function (event) {
     if (event.target.name === 'filter') { frame.style.setProperty('--look', LOOKS[event.target.value] || 'none'); frame.dataset.process = event.target.value; }
   });
@@ -275,7 +310,7 @@
     applyPlace();
   });
 
-  // Draws the current video frame, mirrored like the preview and cropped to 4:3 like the server does.
+  // Draws the current video frame, mirrored like the preview and cropped to the chosen shape like the server does.
   function snapshot() {
     var vw = video.videoWidth;
     var vh = video.videoHeight;
@@ -294,7 +329,7 @@
     context.drawImage(video, (vw - sw) / 2, (vh - sh) / 2, sw, sh, 0, 0, WIDTH, HEIGHT);
     context.restore();
     return new Promise(function (resolve) {
-      canvas.toBlob(resolve, 'image/png');
+      toBlobPng(canvas, resolve);
     });
   }
 
@@ -368,6 +403,7 @@
     setStatus('Developing your photograph\u2026');
     var data = new FormData();
     data.append('overlay', selectedOverlay() ? selectedOverlay().value : '');
+    data.append('orientation', portrait ? 'portrait' : 'landscape');
     data.append('headline', headlineInput.value);
     data.append('filter', form.querySelector('input[name="filter"]:checked').value);
     data.append('cx', fields.cx.value);
@@ -398,8 +434,8 @@
       })
       .catch(function (error) {
         var message = error.message || 'The press jammed. Please try again.';
-        if (blob instanceof File) showUploadError(message);
-        setStatus(blob instanceof File ? '' : message);
+        if (blob.name !== undefined) showUploadError(message);
+        setStatus(blob.name !== undefined ? '' : message);
       })
       .then(function () {
         busy = false;
@@ -467,14 +503,14 @@
   fileInput.addEventListener('change', function () {
     var file = fileInput.files && fileInput.files[0];
     showUploadError('');
-    if (file && file.type !== 'image/png') {
+    if (file && !/^image\/(png|jpeg|webp|gif|bmp)$/.test(file.type)) {
       fileInput.value = '';
       file = null;
-      showUploadError('PNG files only. Please choose a .png picture.');
-    } else if (file && file.size > MAX_UPLOAD) {
+      showUploadError('Please choose a picture: PNG, JPEG, WebP or GIF.');
+    } else if (file && file.size > (file.type === 'image/png' ? MAX_UPLOAD : MAX_SOURCE)) {
       fileInput.value = '';
       file = null;
-      showUploadError('That picture is over 8 MB. Please choose a smaller one.');
+      showUploadError('That picture is too large. Please choose a smaller one.');
     }
     if (uploadUrl) URL.revokeObjectURL(uploadUrl);
     uploadUrl = file && window.URL && URL.createObjectURL ? URL.createObjectURL(file) : null;
@@ -489,12 +525,36 @@
 
   uploadClear.addEventListener('click', clearUpload);
 
+  // Redraws a loaded image onto a canvas (white behind transparency, longest side capped) as a PNG blob.
+  function toPng(img) {
+    return new Promise(function (resolve, reject) {
+      var w = img.naturalWidth, h = img.naturalHeight;
+      if (!w || !h) { reject(new Error('unreadable')); return; }
+      var k = Math.min(1, MAX_SIDE / Math.max(w, h));
+      var c = document.createElement('canvas');
+      c.width = Math.max(1, Math.round(w * k));
+      c.height = Math.max(1, Math.round(h * k));
+      var x = c.getContext('2d');
+      x.fillStyle = '#fff';
+      x.fillRect(0, 0, c.width, c.height);
+      x.drawImage(img, 0, 0, c.width, c.height);
+      toBlobPng(c, function (b) { b ? resolve(b) : reject(new Error('unreadable')); });
+    });
+  }
+
   form.addEventListener('submit', function (event) {
     var file = fileInput.files && fileInput.files[0];
-    if (!file && !uploadUrl) showUploadError('Choose a PNG file first.');
-    if (!file || !window.fetch || !window.FormData) return; // plain form post still works
+    if (!file && !uploadUrl) showUploadError('Choose a picture first.');
+    if (!file || !window.fetch || !window.FormData) return; // plain form post still works (PNG only)
     event.preventDefault();
-    send(file, file.name);
+    if (file.type === 'image/png') { send(file, file.name); return; }
+    // Other formats: the browser decodes them and hands the press a plain PNG. Everything else
+    // (crop, overlay, process) is still done on the server.
+    toPng(uploadPreview).then(function (png) {
+      send(png, file.name.replace(/\.[^.]*$/, '') + '.png');
+    }, function () {
+      showUploadError('This browser could not read that picture. Try a PNG.');
+    });
   });
 
   // First press turns Delete into "Really delete?" with a Cancel beside it; it relaxes after 5 seconds.

@@ -1,6 +1,6 @@
 # Camagru
 
-Web app for taking webcam photos, adding overlays on the server, and sharing them in a public gallery with likes and comments. Built with **Node.js built-in modules only (zero npm dependencies)** and vanilla HTML, CSS and JavaScript, styled as an old newspaper, *The Camagru Gazette*.
+Web app for taking webcam photos, adding overlays on the server, and sharing them in a public gallery with likes and comments. Built with **Node.js built-in modules only (zero npm dependencies)** and vanilla HTML, CSS and JavaScript, styled as an old Victorian newspaper, *The Camagru Pictorial Advertiser*.
 
 ## Run (one command)
 
@@ -21,7 +21,7 @@ To change settings, copy `.env.example` to `.env` (git-ignored) and edit it. Doc
 | `BASE_URL` | `http://localhost:8088` | Used in emailed links. An `https://` URL also turns on Secure `__Host-` cookies and HSTS |
 | `SESSION_SECRET` | generated | 32+ characters. If empty, the server creates one on first start in the data volume (`data/session-secret`, mode 0600) |
 | `SMTP_HOST`, `SMTP_PORT` | `mail`, `1025` | Mail server (the Mailpit container by default) |
-| `MAIL_FROM` | `Camagru Gazette <no-reply@camagru.local>` | Sender address |
+| `MAIL_FROM` | `Camagru Pictorial Advertiser <no-reply@camagru.local>` | Sender address |
 
 Data lives in two Docker volumes (`db-data`, `uploads`). `docker compose down -v` wipes them.
 
@@ -34,7 +34,7 @@ Without Docker (Node 22.13+): `cp .env.example .env`, set `SMTP_HOST=localhost`,
 ## Tests
 
 ```sh
-npm test   # node:test, no dependencies, 164 tests
+npm test   # node:test, no dependencies, 168 tests
 ```
 
 Covers HTML escaping, routing, schema, sessions and CSRF, SMTP, accounts, the PNG decoder and encoder (all color types and depths, interlacing, hostile files), the image pipeline, uploads, gallery, likes, comments, and a security suite (SQL injection, traversal, throttling, headers, authorization).
@@ -94,9 +94,9 @@ test/                node:test suites
 
 **Where the rules show up**
 - *Final image made server-side:* `POST /photos` receives the raw frame, then `composePhoto` crops, resizes, overlays and encodes it (`src/core/image.js`). The browser only sends the camera frame and the overlay name.
-- *Overlay is optional:* "No overlay" is selected by default, so photos can be taken plain. The capture button is inactive only until the camera is running. The server accepts a missing or empty overlay and rejects an unknown name.
+- *Overlay is required:* no overlay is selected at first, and the capture and upload buttons stay inactive until one is chosen (and, for capture, the camera is running). The server also refuses a missing, empty or unknown overlay with a 400.
 - *Quiet consoles:* mistyped forms re-render with status 200 (browsers log every 4xx page as an error). Genuine faults keep real statuses (404, 403 CSRF, 429 lockout). The server logs only unexpected 500s.
-- *Browsers:* the full flow (sign up to log out, studio capture and placement, gallery, AJAX, member pages) was run in Chrome and in Firefox 162 with a clean console in both. The code uses `fetch`, `canvas.toBlob` and CSS grid, so it targets current browsers rather than Chrome 46 or Firefox 41.
+- *Browsers:* the full flow (sign up to log out, studio capture and placement, gallery, AJAX, member pages) was run in Chrome and in Firefox 162 with a clean console in both. The client JavaScript is plain ES5 and falls back where old browsers lack `toBlob`, `mediaDevices` or `IntersectionObserver`, but the stylesheet uses modern CSS (flex `gap`, `aspect-ratio`, `:has`), so Chrome 46 and Firefox 41 are not tested targets.
 
 ## Defense checklist
 
@@ -106,7 +106,7 @@ Tick these off in order before the evaluation. Everything is checked against sub
 - [ ] `git status` is clean, `git log` shows the work, and `git ls-files | grep -x .env` prints nothing (the real `.env` is not tracked).
 - [ ] Clone the repository into a new folder and run `docker compose up --build`. It must start with no `.env` and no other step. Both containers should become healthy (`docker compose ps`).
 - [ ] `docker compose logs web` is empty after a few page loads (no warnings, no log lines).
-- [ ] `npm test` passes (164 tests).
+- [ ] `npm test` passes (168 tests).
 - [ ] Open http://localhost:8088 and http://localhost:8025 (the mail catcher) side by side, with the browser console open.
 - [ ] Have a second browser profile or a private window ready, to play a second user.
 - [ ] Open Firefox yourself and click through the flow below once. The author ran the whole flow in Firefox 162 and current Chrome, driven by script with a fake camera, with a clean console in both. A real webcam and a human click-through are still worth five minutes.
@@ -126,10 +126,10 @@ Tick these off in order before the evaluation. Everything is checked against sub
 | Pagination with at least 5 per page | 6 per page, with page links (and infinite scroll as a bonus) |
 | Editing page only for signed-in users, polite refusal | Visit `/studio` signed out: redirected to the sign-in page with "Please sign in first." |
 | Webcam preview, overlay list, capture button; side list of earlier pictures | `/studio`: camera on the left, "Back Numbers" thumbnails on the right |
-| Capture button inactive until the camera runs | The button is greyed and dashed until the camera is live. Overlays are optional ("No overlay" is the default); the server rejects an unknown overlay name |
+| Capture button inactive until an overlay is selected | Open `/studio`: the button is greyed and dashed, with the tooltip "Choose an overlay first". It wakes up once an overlay is picked and the camera is live. The server refuses a request with no overlay |
 | Final image composed on the server | Browser dev tools, Network tab: the request sends the raw camera frame and the overlay name. Show `composePhoto` in `src/core/image.js` |
 | Overlays have an alpha channel | `assets/overlays/*.png`: 640x480 PNGs with transparency (`npm test` checks this) |
-| Upload instead of webcam | The "No webcam? Upload a PNG" form on the studio page |
+| Upload instead of webcam | The "Or upload a picture" card on the studio page. PNG, JPEG, WebP and GIF are accepted: with JavaScript the browser converts non-PNG files to PNG (longest side 2000 px) before sending, and the server does the cropping and overlay. The plain no-JavaScript form accepts PNG only |
 | Delete only your own pictures | Delete one of yours: gone, after a confirm. Try the delete address of another user's photo: a 404 |
 | One command container deploy | `docker compose up --build` |
 | No libraries or frameworks | `package.json` has no dependencies. Every import is a Node core module (see the table in "Defense notes") |
@@ -154,7 +154,7 @@ Tick these off in order before the evaluation. Everything is checked against sub
 - **Why your own PNG decoder?** There is no image library in Node's core, and no third-party libraries are allowed. PHP's GD would do this in a few lines. Ours is tested against files built independently (`test/png.test.js`).
 - **Why do wrong passwords return a normal page (HTTP 200) instead of 401?** Browsers print every 4xx page in the console as an error, and the subject forbids console errors. Real faults still use real status codes.
 - **Why are likes and comments plain forms when AJAX exists?** The site works without JavaScript. AJAX is layered on top.
-- **What is not covered?** Testing used a fake camera, not a real webcam, and the browsers were driven by script. The rate limits live in memory and reset on restart. Chrome 46 and Firefox 41 are not realistic targets for `fetch`, `canvas.toBlob` and CSS grid, so the code targets current browsers.
+- **What is not covered?** Testing used a fake camera, not a real webcam, and the browsers were driven by script. The rate limits live in memory and reset on restart. Chrome 46 and Firefox 41 are not realistic targets for the stylesheet (flex `gap`, `aspect-ratio`, `:has`), so the design targets current browsers; the JavaScript alone is ES5 with fallbacks.
 - **Which bonuses count?** Live overlay preview, AJAX, infinite scroll, social sharing, move and resize the overlay, printing processes (sepia, wire photo, halftone), headlines, public profile pages and "most applauded this week". Each one works end to end and has tests. All are listed under "Bonus" below.
 
 ### Handy commands

@@ -9,7 +9,7 @@ services:
       SESSION_SECRET: ${SESSION_SECRET:-}
       SMTP_HOST: ${SMTP_HOST:-mail}
       SMTP_PORT: ${SMTP_PORT:-1025}
-      MAIL_FROM: ${MAIL_FROM:-Camagru Gazette <no-reply@camagru.local>}
+      MAIL_FROM: ${MAIL_FROM:-Camagru Pictorial Advertiser <no-reply@camagru.local>}
     ports:
       - "${WEB_PORT:-8088}:3000"
     volumes:

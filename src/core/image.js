@@ -4,6 +4,11 @@ import { applyFilter, autoLevels } from './filters.js';
 // Every stored photograph is exactly this size (4:3), whatever was uploaded.
 export const PHOTO_WIDTH = 640;
 export const PHOTO_HEIGHT = 480;
+// The photographer chooses landscape (4:3, the default) or portrait (3:4).
+export const ORIENTATIONS = Object.freeze({
+  landscape: { width: PHOTO_WIDTH, height: PHOTO_HEIGHT },
+  portrait: { width: PHOTO_HEIGHT, height: PHOTO_WIDTH },
+});
 
 // Draws transparent pixels onto a solid background, in place. Result is fully opaque.
 export function flatten(rgba, background = [255, 255, 255]) {
@@ -171,10 +176,11 @@ export function placeOverlay(overlay, { cx, cy, scale } = DEFAULT_PLACEMENT) {
 
 // The whole server-side pipeline: uploaded or captured PNG bytes in, finished PNG bytes out.
 // Throws PngError for anything that is not an acceptable PNG.
-export function composePhoto(pngBytes, overlay, placement = DEFAULT_PLACEMENT, filter = 'none') {
+export function composePhoto(pngBytes, overlay, placement = DEFAULT_PLACEMENT, filter = 'none', orientation = 'landscape') {
+  const { width, height } = ORIENTATIONS[orientation];
   const source = decodePng(pngBytes);
   flatten(source.data, [255, 255, 255]);
-  const photo = coverResize(source, PHOTO_WIDTH, PHOTO_HEIGHT);
+  const photo = coverResize(source, width, height);
   autoLevels(photo); // before the overlay, so the props keep their own colours
   if (overlay) overlayOver(photo, placeOverlay(overlay, placement)); // no overlay: a plain photograph
   applyFilter(photo, filter); // the printing process covers the whole finished picture

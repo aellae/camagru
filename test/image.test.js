@@ -84,14 +84,15 @@ test('overlay assets: manifest matches files, each is 640x480 with real transpar
   const overlays = loadOverlays(dir);
   assert.ok(overlays.size >= 5);
   const manifestFiles = [...overlays.values()].map((o) => o.file).sort();
-  assert.deepEqual(readdirSync(dir).filter((f) => f.endsWith('.png')).sort(), manifestFiles, 'no orphan or missing files');
-  for (const { image, id } of overlays.values()) {
+  assert.deepEqual(readdirSync(dir).filter((f) => f.endsWith('.png') && !f.endsWith('.portrait.png')).sort(), manifestFiles, 'no orphan or missing files');
+  for (const { image, portrait, id } of overlays.values()) {
     assert.equal(image.width, 640, id);
     assert.equal(image.height, 480, id);
-    let clear = 0; let opaque = 0;
-    for (let i = 3; i < image.data.length; i += 4) { if (image.data[i] === 0) clear++; else if (image.data[i] === 255) opaque++; }
-    assert.ok(clear > image.data.length / 4 / 2, `${id} should be mostly transparent`);
-    assert.ok(opaque > 500, `${id} should have visible pixels`);
+    assert.deepEqual([portrait.width, portrait.height], [480, 640], `${id} portrait`);
+    let clear = 0; let visible = 0;
+    for (let i = 3; i < image.data.length; i += 4) { if (image.data[i] === 0) clear++; else if (image.data[i] > 64) visible++; }
+    assert.ok(clear > image.data.length / 4 / 20, `${id} should have a transparent area for the photo`);
+    assert.ok(visible > 500, `${id} should have visible pixels`);
   }
   assert.ok(readFileSync(join(dir, 'spectacles.png')).subarray(1, 4).toString() === 'PNG');
 });

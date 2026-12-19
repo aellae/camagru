@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { randomBytes } from 'node:crypto';
 import { sendJson, redirect, wantsJson } from '../core/http.js';
 import { sendFile } from '../core/static.js';
-import { composePhoto, DEFAULT_PLACEMENT, SCALE_MIN, SCALE_MAX } from '../core/image.js';
+import { composePhoto, ORIENTATIONS, DEFAULT_PLACEMENT, SCALE_MIN, SCALE_MAX } from '../core/image.js';
 import { PngError } from '../core/png.js';
 import { guard } from '../core/throttle.js';
 import { normalizeHeadline } from '../core/validate.js';
@@ -11,7 +11,7 @@ import { FILTER_NAMES } from '../core/filters.js';
 import * as images from '../models/images.js';
 
 const FILE_NAME = /^[a-f0-9]{32}\.png$/;
-const OVERLAY_NAME = /^([a-z0-9-]+)\.png$/;
+const OVERLAY_NAME = /^([a-z0-9-]+)(\.portrait)?\.png$/;
 const notFound = () => Object.assign(new Error('Not found'), { status: 404 });
 
 // Answers a failed action: JSON for fetch() callers, flash message and redirect for plain forms.
@@ -43,10 +43,10 @@ export async function photoFile(ctx) {
 
 // Serves an overlay PNG (for the live preview and the catalogue).
 export async function overlayFile(ctx) {
-  const id = OVERLAY_NAME.exec(ctx.params.name)?.[1];
-  const overlay = id && ctx.overlays.get(id);
+  const match = OVERLAY_NAME.exec(ctx.params.name);
+  const overlay = match && ctx.overlays.get(match[1]);
   if (!overlay) throw notFound();
-  if (!(await sendFile(ctx.req, ctx.res, join(ctx.cfg.overlaysDir, overlay.file), { type: 'image/png' }))) throw notFound();
+  if (!(await sendFile(ctx.req, ctx.res, join(ctx.cfg.overlaysDir, match[2] ? overlay.portraitFile : overlay.file), { type: 'image/png' }))) throw notFound();
 }
 
 // Optional overlay placement. Missing means the default; present but malformed or out of range is refused.
@@ -81,12 +81,14 @@ export async function createPhoto(ctx) {
   if (typeof filter !== 'string' || !FILTER_NAMES.includes(filter)) return reject(ctx, 400, 'Choose one of the printing processes listed.');
   const headline = normalizeHeadline(ctx.form.headline);
   if (headline.error) return reject(ctx, 400, headline.error);
+  const orientation = ctx.form.orientation === undefined || ctx.form.orientation === '' ? 'landscape' : ctx.form.orientation;
+  if (typeof orientation !== 'string' || !Object.hasOwn(ORIENTATIONS, orientation)) return reject(ctx, 400, 'Choose landscape or portrait.');
   const placement = placementOf(ctx.form);
   if (!placement) return reject(ctx, 400, 'The overlay position is not valid.');
 
   let png;
   try {
-    png = composePhoto(file.data, overlay.image, placement, filter); // decode, crop, resize, overlay, re-encode
+    png = composePhoto(file.data, orientation === 'portrait' ? overlay.portrait : overlay.image, placement, filter, orientation); // decode, crop, resize, overlay, re-encode
   } catch (err) {
     if (err instanceof PngError) return reject(ctx, 400, err.message);
     throw err;
