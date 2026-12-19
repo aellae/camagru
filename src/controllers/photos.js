@@ -30,6 +30,8 @@ const describe = (row) => ({
 export async function photoFile(ctx) {
   const { name } = ctx.params;
   if (!FILE_NAME.test(name) || !images.findByFilename(ctx.db, name)) throw notFound();
+  // Public by design, and shared sites need to load it for link previews.
+  ctx.res.setHeader('Cross-Origin-Resource-Policy', 'cross-origin');
   const sent = await sendFile(ctx.req, ctx.res, join(ctx.cfg.uploadsDir, name), {
     type: 'image/png', cache: 'public, max-age=31536000, immutable',
   });

@@ -6,7 +6,7 @@ const link = (href, label, active, key) =>
 
 // Page shell: masthead, nav, flash message, main section, footer.
 // ctx is optional (error pages may render without a session).
-export function layout({ ctx, title, body, active = '', scripts = [] }) {
+export function layout({ ctx, title, body, active = '', scripts = [], head = '' }) {
   const flash = ctx?.sessions?.takeFlash(ctx);
   const user = ctx?.user;
   const account = user
@@ -25,6 +25,7 @@ export function layout({ ctx, title, body, active = '', scripts = [] }) {
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anton&family=Old+Standard+TT:ital,wght@0,400;0,700;1,400&family=Playfair+Display:wght@700;900&family=Special+Elite&family=UnifrakturCook:wght@700&display=swap">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="/css/style.css">
+${head}
 </head>
 <body>
 <header class="masthead">

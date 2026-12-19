@@ -242,3 +242,32 @@ test('infinite scroll: JSON page of escaped cards plus the next page number; lin
   assert.equal((await ask(0)).status, 404);
   await app.stop();
 });
+
+test('sharing: Open Graph tags with absolute URLs, plain share links, no third-party scripts', async () => {
+  const app = await startAccountApp();
+  await member(app, 'mira_k');
+  const [id] = seed(app, 'mira_k', 1);
+  const text = (await app.browser().request(`/gallery/${id}`)).text;
+  const file = `${'0'.repeat(32)}.png`;
+  assert.match(text, new RegExp(`<meta property="og:image" content="http://localhost/photos/${file}">`));
+  assert.match(text, new RegExp(`<meta property="og:url" content="http://localhost/gallery/${id}">`));
+  assert.match(text, /<meta property="og:title" content="A photograph by mira_k in The Camagru Gazette">/);
+  assert.match(text, /<meta name="twitter:card" content="summary_large_image">/);
+  for (const host of ['twitter.com/intent/tweet', 'facebook.com/sharer', 'wa.me/']) assert.ok(text.includes(host), host);
+  assert.match(text, /href="mailto:\?subject=/);
+  assert.equal((text.match(/rel="noopener noreferrer"/g) || []).length, 3);
+  assert.deepEqual([...text.matchAll(/<script[^>]*src="([^"]+)"/g)].map((m) => m[1]), ['/js/ajax.js', '/js/gallery.js'], 'only our own scripts');
+  assert.match(text, new RegExp(`value="http://localhost/gallery/${id}"`));
+  await app.stop();
+});
+
+test('sharing: a username cannot break out of the meta tags', async () => {
+  const app = await startAccountApp();
+  await member(app, 'mira_k');
+  const [id] = seed(app, 'mira_k', 1);
+  app.db.run("UPDATE users SET username = ? WHERE username = 'mira_k'", '"><script>x</script>');
+  const text = (await app.browser().request(`/gallery/${id}`)).text;
+  assert.doesNotMatch(text, /<script>x<\/script>/);
+  assert.match(text, /&quot;&gt;&lt;script&gt;/);
+  await app.stop();
+});

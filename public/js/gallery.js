@@ -129,4 +129,32 @@
     }, { rootMargin: '300px' });
     observer.observe(sentinel);
   }
+
+  // Sharing: copy the link, and offer the device's own share sheet when the browser has one.
+  var copy = document.getElementById('share-copy');
+  if (copy) {
+    var field = document.getElementById('share-url');
+    var note = document.getElementById('share-msg');
+    field.addEventListener('focus', function () { field.select(); });
+
+    copy.addEventListener('click', function () {
+      field.select();
+      var done = function () { say(note, 'Link copied.'); };
+      var failed = function () { say(note, 'Press Ctrl+C (or Cmd+C) to copy the selected link.'); };
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(field.value).then(done, failed);
+      } else {
+        try { document.execCommand('copy') ? done() : failed(); } catch (e) { failed(); }
+      }
+    });
+
+    var nativeShare = document.getElementById('share-native');
+    if (navigator.share) {
+      nativeShare.hidden = false;
+      nativeShare.addEventListener('click', function () {
+        // A closed share sheet rejects the promise; that is not an error worth showing.
+        navigator.share({ title: nativeShare.dataset.title, url: nativeShare.dataset.url }).catch(function () {});
+      });
+    }
+  }
 })();

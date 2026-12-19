@@ -76,7 +76,7 @@ export function createApp(cfg) {
     try {
       setSecurityHeaders(res, { https: cfg.baseUrl.startsWith('https:') });
       const url = new URL(req.url, 'http://localhost');
-      const { handler, params, pathExists } = router.match(req.method, url.pathname);
+      const { handler, params, pathExists } = router.match(req.method === 'HEAD' ? 'GET' : req.method, url.pathname);
       ctx = { req, res, url, params, db, cfg, sessions, mailer, overlays, throttle, session: null, user: null, form: null, files: {} };
 
       // Who is asking? Needed by every page (the header shows the signed-in user), even error pages.

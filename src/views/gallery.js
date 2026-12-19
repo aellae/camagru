@@ -39,7 +39,41 @@ ${pager(number, pages)}
 <p class="scroll-end" id="scroll-status" role="status" aria-live="polite" hidden></p>`,
 });
 
+const SHARE_TEXT = (p) => `A photograph by ${p.username} in The Camagru Gazette`;
+
+// Plain links to each network's own share page: no third-party scripts are loaded.
+const shareLinks = (ctx, p) => {
+  const url = `${ctx.cfg.baseUrl}/gallery/${p.id}`;
+  const u = encodeURIComponent(url);
+  const t = encodeURIComponent(SHARE_TEXT(p));
+  return html`<section class="share" aria-labelledby="share-title">
+<h2 id="share-title">Share this photograph</h2>
+<ul class="share__links">
+<li><a href="https://twitter.com/intent/tweet?url=${u}&amp;text=${t}" target="_blank" rel="noopener noreferrer">X</a></li>
+<li><a href="https://www.facebook.com/sharer/sharer.php?u=${u}" target="_blank" rel="noopener noreferrer">Facebook</a></li>
+<li><a href="https://wa.me/?text=${t}%20${u}" target="_blank" rel="noopener noreferrer">WhatsApp</a></li>
+<li><a href="mailto:?subject=${t}&amp;body=${u}">Email</a></li>
+<li><button type="button" class="share__native" id="share-native" data-title="${SHARE_TEXT(p)}" data-url="${url}" hidden>Share&hellip;</button></li>
+</ul>
+<div class="share__copy"><label for="share-url">Link</label><input id="share-url" type="text" readonly value="${url}"><button type="button" class="btn" id="share-copy">Copy link</button></div>
+<p class="ajax-msg" id="share-msg" role="status" hidden></p>
+</section>`;
+};
+
+// Open Graph and Twitter card tags, so a shared link shows the photograph itself.
+const socialTags = (ctx, p) => html`<meta property="og:type" content="website">
+<meta property="og:site_name" content="The Camagru Gazette">
+<meta property="og:title" content="${SHARE_TEXT(p)}">
+<meta property="og:url" content="${ctx.cfg.baseUrl}/gallery/${p.id}">
+<meta property="og:image" content="${ctx.cfg.baseUrl}/photos/${p.filename}">
+<meta property="og:image:type" content="image/png">
+<meta property="og:image:width" content="640">
+<meta property="og:image:height" content="480">
+<meta property="og:image:alt" content="Photograph by ${p.username}">
+<meta name="twitter:card" content="summary_large_image">`;
+
 export const photoPage = (ctx, { photo: p, comments }) => layout({
+  head: socialTags(ctx, p),
   ctx, active: 'gallery', scripts: ['/js/ajax.js', '/js/gallery.js'], title: `Photograph by ${p.username}`,
   body: html`<p><a href="/">&larr; Back to the gallery</a></p>
 <article class="print">
@@ -47,6 +81,7 @@ export const photoPage = (ctx, { photo: p, comments }) => layout({
 <div class="plate__bar"><span class="plate__by">By <strong>${p.username}</strong></span><time datetime="${p.created_at}">${when(p.created_at)}</time></div>
 <div class="plate__bar"><span data-likes>${plural(p.likes, 'like')}</span>${likeControl(ctx, p, `/gallery/${p.id}`)}</div>
 </article>
+${shareLinks(ctx, p)}
 <section class="comments" id="comments" aria-labelledby="comments-title">
 <h2 id="comments-title">Letters to the Editor (<span id="comment-count">${comments.length}</span>)</h2>
 <ul class="letters" id="letters">${comments.map((c) => html`<li class="letter"><p class="letter__body">${c.body}</p><p class="letter__by">&mdash; <strong>${c.username}</strong>, <time datetime="${c.created_at}">${when(c.created_at)}</time></p></li>`)}</ul>

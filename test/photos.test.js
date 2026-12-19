@@ -231,3 +231,18 @@ test('the sidebar shows only your own photographs', async () => {
   for (const f of own('jules')) assert.ok(!miraPage.includes(f));
   await app.stop();
 });
+
+test('HEAD works like GET without a body; photos can be embedded by other sites for link previews', async () => {
+  const app = await startAccountApp();
+  const b = await member(app);
+  await upload(b, { png: solidPng(64, 48, [10, 200, 30, 255]) });
+  const name = readdirSync(app.cfg.uploadsDir)[0];
+  const head = await fetch(`${app.base}/photos/${name}`, { method: 'HEAD' });
+  assert.equal(head.status, 200);
+  assert.equal(head.headers.get('content-type'), 'image/png');
+  assert.equal(head.headers.get('cross-origin-resource-policy'), 'cross-origin');
+  assert.equal((await head.arrayBuffer()).byteLength, 0);
+  assert.equal((await fetch(`${app.base}/`, { method: 'HEAD' })).status, 200);
+  assert.equal((await fetch(`${app.base}/photos/${'f'.repeat(32)}.png`, { method: 'HEAD' })).status, 404);
+  await app.stop();
+});

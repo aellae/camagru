@@ -91,5 +91,6 @@ Done:
 - **Live overlay preview** on the webcam feed.
 - **AJAX:** like, unlike, comment and delete update the page without reloading (`public/js/ajax.js`, `gallery.js`, `studio.js`). Every action is still a normal form, so the site works without JavaScript.
 - **Infinite scroll** in the gallery, with the numbered page links as the fallback.
+- **Social sharing** on each photograph page: share links for X, Facebook, WhatsApp and email, a copy-link field, the device share sheet where available, and Open Graph tags so shared links show the photo. No third-party scripts are loaded.
 
 Ideas not done are in `ROADMAP.md`, Phase 7.
