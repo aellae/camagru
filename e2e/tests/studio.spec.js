@@ -11,6 +11,8 @@ test('the shutter stays disabled until an overlay is picked, and the overlay sta
   await expect(page.locator('#overlay-preview')).toBeHidden();
   await expect(page.locator('#capture-hint')).toHaveText('Choose an overlay to begin.');
   await expect(capture).toBeDisabled();
+  await page.locator('#capture-hint a').click(); // the hint leads back up to the catalogue
+  await expect(page.locator('input[name="overlay"]').first()).toBeFocused();
 
   await pick(page, 'Spectacles');
   await expect(page.locator('#overlay-preview')).toBeVisible();

@@ -124,13 +124,36 @@
     if (busy) hint.textContent = 'Developing\u2026';
     else if (recording) hint.textContent = 'Keep moving: the camera is rolling.';
     else if (counting) hint.textContent = 'Hold still\u2026';
-    else if (!overlay) hint.textContent = 'Choose an overlay to begin.';
+    else if (!overlay) pickLink();
     else if (picked) hint.textContent = 'Place the overlay, then press Upload below.';
     else if (clip && stream) hint.textContent = 'Ready to roll: two seconds of film.';
     else if (cameraFailed) hint.textContent = 'No camera. Upload a picture instead, further down.';
     else if (!stream) hint.textContent = 'Waiting for the camera\u2026';
     else hint.textContent = 'Ready when you are.';
   }
+
+  // With no overlay chosen the hint is a link back up to the catalogue (step 1), which may be off screen.
+  function pickLink() {
+    if (hint.querySelector('.shutter__pick')) return;
+    var link = document.createElement('a');
+    link.href = '#overlays';
+    link.className = 'shutter__pick';
+    link.textContent = 'Choose an overlay to begin.';
+    hint.textContent = '';
+    hint.appendChild(link);
+  }
+
+  hint.addEventListener('click', function (event) {
+    if (!event.target.classList.contains('shutter__pick')) return;
+    event.preventDefault();
+    var catalogue = document.getElementById('overlays');
+    catalogue.scrollIntoView({ behavior: reducedMotion() ? 'auto' : 'smooth', block: 'start' });
+    var first = catalogue.querySelector('input[name="overlay"]');
+    if (first && first.focus) first.focus({ preventScroll: true });
+    catalogue.classList.remove('catalogue--nudge');
+    void catalogue.offsetWidth; // restart the animation
+    catalogue.classList.add('catalogue--nudge');
+  });
 
   // Landscape (4:3) or portrait (3:4): the viewfinder, the snapshot canvas, the overlay and its thumbnails follow.
   var frame = document.querySelector('.viewfinder__frame');

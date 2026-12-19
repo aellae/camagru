@@ -27,7 +27,7 @@ export const studioPage = (ctx, { overlays, photos }) => layout({
 <form id="studio-form" action="/photos" method="post" enctype="multipart/form-data">
 ${csrfField(ctx)}
 <input type="hidden" name="cx" value="0.5" id="place-cx"><input type="hidden" name="cy" value="0.5" id="place-cy"><input type="hidden" name="scale" value="1" id="place-scale">
-<fieldset class="catalogue step">
+<fieldset class="catalogue step" id="overlays" tabindex="-1">
 <legend><span class="step__no">1</span> Choose an overlay</legend>
 <div class="catalogue__grid">
 ${overlays.map((o) => html`<label class="overlay"><input type="radio" name="overlay" value="${o.id}" data-cx="${o.place.cx}" data-cy="${o.place.cy}" data-scale="${o.place.scale}" required><span class="overlay__thumb"><img src="/overlays/${o.id}.thumb.png" data-id="${o.id}" width="160" height="120" alt=""></span><span class="overlay__name">${o.name}</span></label>`)}
@@ -84,7 +84,7 @@ ${[['landscape', 'Landscape'], ['portrait', 'Portrait']].map(([value, label]) =>
 <button type="button" id="capture" class="btn btn--primary" disabled title="Choose an overlay first">Take photo</button>
 <button type="button" class="btn" id="flip" hidden>Switch camera</button>
 <label class="shutter__timer"><input type="checkbox" id="timer"> 3-second timer</label>
-<p class="shutter__hint" id="capture-hint">Choose an overlay to begin.</p>
+<p class="shutter__hint" id="capture-hint"><a href="#overlays" class="shutter__pick">Choose an overlay to begin.</a></p>
 <p class="shutter__notice" id="shutter-notice">Your photograph will be published in the public gallery.</p>
 </div>
 </figure>

@@ -869,3 +869,10 @@ body { background: #5e5039; background-image: none; }
 .viewfinder__reel span { display: block; height: 100%; width: 0; background: var(--paper); transition: width .12s linear; }
 @keyframes rec-blink { to { visibility: hidden; } }
 @media (prefers-reduced-motion: reduce) { .viewfinder__dot { animation: none; } .viewfinder__reel span { transition: none; } }
+
+/* "Choose an overlay" hint: a link up to step 1, which briefly underlines the catalogue */
+.shutter__pick { color: inherit; }
+.catalogue:focus { outline: none; }
+.catalogue--nudge { animation: nudge 1.2s ease-out; }
+@keyframes nudge { 0%, 40% { box-shadow: 0 0 0 3px var(--ink); } 100% { box-shadow: 0 0 0 3px transparent; } }
+@media (prefers-reduced-motion: reduce) { .catalogue--nudge { animation: none; } }
