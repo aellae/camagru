@@ -133,10 +133,10 @@ a:hover { color: var(--ink); }
 .overlay__thumb img { display: block; width: 100%; height: 100%; }
 .overlay__name { font: 13px var(--type); letter-spacing: 1px; text-transform: uppercase; }
 
-.offer { display: flex; flex-wrap: wrap; align-items: center; gap: 16px 24px; border: 4px double var(--ink); padding: 20px 24px; background: var(--card); }
-.offer__text { display: flex; flex-direction: column; flex: 1 1 200px; }
-.offer__text strong { font: 900 28px/1.1 var(--head); }
-.upload { flex: 1 1 100%; border-top: 1px solid var(--ink); padding-top: 14px; display: flex; flex-direction: column; gap: 8px; }
+.upload { display: flex; flex-direction: column; gap: 10px; border: 4px double var(--ink); padding: 20px 24px; background: var(--card); }
+.upload--attention { border-color: var(--red); }
+.upload__text { display: flex; flex-direction: column; }
+.upload__text strong { font: 900 24px/1.1 var(--head); }
 .upload label { font: 13px var(--type); letter-spacing: 1px; text-transform: uppercase; }
 .upload__row { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }
 .upload input[type="file"] { font: 15px var(--body); max-width: 100%; }
@@ -213,3 +213,65 @@ a:hover { color: var(--ink); }
 .applauded__item { min-width: 0; }
 .applauded__rank { margin: 0 0 6px; font: 13px var(--type); letter-spacing: 1px; text-transform: uppercase; color: var(--red); }
 .section-title { margin: 30px 0 0; font: 900 24px/1.1 var(--head); border-bottom: 1px solid var(--ink); padding-bottom: 6px; }
+
+/* Studio steps, shutter bar, result card */
+#studio-form { display: flex; flex-direction: column; gap: 22px; }
+.step { border: 0; margin: 0; padding: 0; min-width: 0; }
+.step__title, .catalogue.step legend, .finish summary { font: 900 26px/1.1 var(--head); }
+.step__title { margin: 0 0 12px; padding-bottom: 6px; border-bottom: 1px solid var(--ink); }
+.step__no { display: inline-flex; align-items: center; justify-content: center; width: 1.5em; height: 1.5em; margin-right: 6px; border-radius: 50%; background: var(--ink); color: var(--paper); font: 16px var(--type); vertical-align: 3px; }
+.finish { border: 1px solid var(--ink); background: var(--card); padding: 0 16px; }
+.finish summary { cursor: pointer; padding: 14px 0; min-height: 44px; }
+.finish[open] summary { border-bottom: 1px solid var(--ink); margin-bottom: 4px; }
+.finish__opt { font: 13px var(--type); color: var(--muted); margin-left: 6px; }
+.finish .process { margin-bottom: 16px; }
+
+.shutter { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px; padding: 14px 16px; border: 1px solid var(--ink); background: var(--card); }
+.shutter .btn { align-self: center; min-height: 56px; font-size: 17px; }
+.shutter__timer { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; font: 13px var(--type); letter-spacing: 1px; text-transform: uppercase; cursor: pointer; }
+.shutter__timer input { width: 20px; height: 20px; accent-color: var(--ink); }
+.shutter__hint { margin: 0; flex: 1 1 200px; font: 14px var(--type); color: var(--muted); }
+
+.viewfinder img#upload-preview { object-fit: cover; }
+.viewfinder__hint { position: absolute; left: 50%; top: 12px; transform: translateX(-50%); margin: 0; max-width: calc(100% - 24px); background: rgba(42, 31, 22, .85); color: var(--paper); font: 13px/1.4 var(--type); padding: 6px 12px; text-align: center; pointer-events: none; }
+.viewfinder__count { position: absolute; inset: 0; margin: 0; display: flex; align-items: center; justify-content: center; font: 400 clamp(90px, 25vw, 200px)/1 var(--display); color: #fff; text-shadow: 0 0 24px rgba(0, 0, 0, .7); pointer-events: none; }
+.viewfinder__flash { position: absolute; inset: 0; background: #fff; opacity: 0; pointer-events: none; }
+.viewfinder__flash--go { animation: flash .45s ease-out; }
+@keyframes flash { from { opacity: .9; } to { opacity: 0; } }
+
+.result { border: 4px double var(--ink); background: var(--card); padding: 18px 24px 22px; display: flex; flex-direction: column; gap: 14px; align-items: flex-start; }
+.result:focus { outline: none; }
+.result__title { margin: 0; font: 900 clamp(26px, 4vw, 34px)/1.1 var(--head); text-transform: uppercase; }
+.result img { display: block; width: 100%; max-width: 480px; height: auto; aspect-ratio: 4 / 3; border: 1px solid var(--ink); }
+.result__actions { display: flex; flex-wrap: wrap; gap: 12px; }
+.result__actions .btn { display: inline-flex; align-items: center; text-decoration: none; }
+
+@media (prefers-reduced-motion: reduce) { .viewfinder__flash--go { animation: none; } }
+
+/* Password field, live rules, nav call to action */
+.pw { display: flex; }
+.pw input { flex: 1 1 auto; min-width: 0; }
+.pw__toggle { min-width: 64px; min-height: 48px; border: 1.5px solid var(--ink); border-left: 0; background: var(--card); color: var(--ink); font: 13px var(--type); letter-spacing: 1px; text-transform: uppercase; cursor: pointer; }
+.pw__toggle:hover { background: var(--ink); color: var(--paper); }
+.rules li { list-style: none; position: relative; }
+.rules li::before { content: "\25CB"; position: absolute; left: -20px; }
+.rules__met { color: var(--ink); font-weight: 700; }
+.rules li.rules__met::before { content: "\2713"; color: #2f6b2f; }
+.nav__link[href="/studio"] { padding: 6px 14px; border: 1.5px solid var(--ink); border-bottom-width: 3px; }
+.nav__link[href="/studio"].nav__link--active { border-color: var(--red); background: var(--card); }
+
+/* Studio: camera switch, delete confirmation, compact masthead on phones */
+.viewfinder__frame--rear video { transform: none; }
+.shot__sure { display: inline-flex; align-items: center; gap: 2px; }
+.shot__delete--arm { color: #fff; background: #8a2a14; text-decoration: none; padding: 0 8px; }
+.shot__delete--arm:hover { background: var(--ink); color: #fff; }
+@media (max-width: 640px) {
+  .page--studio .masthead { padding-top: 10px; }
+  .page--studio .masthead__title { flex-basis: 100%; font-size: 34px; }
+  .page--studio .masthead__bar { margin-top: 8px; padding: 6px 4px; }
+  .page--studio .headline { font-size: 34px; margin-bottom: 4px; }
+  .page--studio .deck { display: none; }
+  .page--studio .page { padding-top: 14px; }
+  .page--studio .studio { margin-top: 14px; }
+}
+@media (prefers-reduced-motion: no-preference) { html { scroll-behavior: smooth; } }

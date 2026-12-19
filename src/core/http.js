@@ -2,8 +2,8 @@
 export function setSecurityHeaders(res, { https = false } = {}) {
   res.setHeader('Content-Security-Policy', [
     "default-src 'self'",
-    "style-src 'self' https://fonts.googleapis.com",
-    "font-src https://fonts.gstatic.com",
+    "style-src 'self'",
+    "font-src 'self'",
     "img-src 'self' data: blob:",
     "media-src 'self' blob:",
     "frame-ancestors 'none'",

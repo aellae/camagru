@@ -21,29 +21,43 @@ export const studioPage = (ctx, { overlays, photos }) => layout({
 <p class="deck">Choose an overlay from the catalogue, strike a pose, and the press does the rest. The final photograph is composed on the server.</p>
 <div class="studio" data-csrf="${csrfToken(ctx)}" data-endpoint="/photos">
 <section class="studio__main" aria-label="Camera and overlays">
+<form id="studio-form" action="/photos" method="post" enctype="multipart/form-data">
+${csrfField(ctx)}
+<input type="hidden" name="cx" value="0.5" id="place-cx"><input type="hidden" name="cy" value="0.5" id="place-cy"><input type="hidden" name="scale" value="1" id="place-scale">
+<fieldset class="catalogue step">
+<legend><span class="step__no">1</span> Choose an overlay</legend>
+<div class="catalogue__grid">
+${overlays.map((o) => html`<label class="overlay"><input type="radio" name="overlay" value="${o.id}"><span class="overlay__thumb"><img src="/overlays/${o.id}.png" width="160" height="120" alt=""></span><span class="overlay__name">${o.name}</span></label>`)}
+</div>
+</fieldset>
+<section class="step" aria-labelledby="step-pose">
+<h2 class="step__title" id="step-pose"><span class="step__no">2</span> Strike a pose</h2>
 <figure class="viewfinder">
 <div class="viewfinder__frame">
 <video id="camera" autoplay playsinline muted disablepictureinpicture></video>
+<img id="upload-preview" alt="Your uploaded picture" hidden>
 <img id="overlay-preview" alt="Overlay. Drag to move it. Use the arrow keys to move and plus or minus to resize." hidden width="640" height="480" tabindex="0">
+<p class="viewfinder__hint" id="drag-hint" hidden>Drag the overlay to move it. Pinch or use the slider to resize.</p>
+<p class="viewfinder__count" id="countdown" aria-hidden="true" hidden></p>
+<div class="viewfinder__flash" id="flash" aria-hidden="true"></div>
 <p class="viewfinder__status" id="status" role="status" aria-live="polite">Starting the camera&hellip;</p>
 </div>
-<figcaption>Fig. 1. The live view, with your chosen overlay in place. Drag the overlay to move it, pinch or use the slider to resize.</figcaption>
 <div class="placer" id="placer" hidden>
 <label for="overlay-size">Overlay size</label>
 <input type="range" id="overlay-size" min="25" max="300" step="5" value="100">
 <output id="overlay-size-out" for="overlay-size">100%</output>
 <button type="button" class="btn" id="overlay-reset">Centre it</button>
 </div>
-</figure>
-<form id="studio-form" action="/photos" method="post" enctype="multipart/form-data">
-${csrfField(ctx)}
-<input type="hidden" name="cx" value="0.5" id="place-cx"><input type="hidden" name="cy" value="0.5" id="place-cy"><input type="hidden" name="scale" value="1" id="place-scale">
-<fieldset class="catalogue">
-<legend>Catalogue of Overlays</legend>
-<div class="catalogue__grid">
-${overlays.map((o) => html`<label class="overlay"><input type="radio" name="overlay" value="${o.id}"><span class="overlay__thumb"><img src="/overlays/${o.id}.png" width="160" height="120" alt=""></span><span class="overlay__name">${o.name}</span></label>`)}
+<div class="shutter">
+<button type="button" id="capture" class="btn btn--primary" disabled>Take photo</button>
+<button type="button" class="btn" id="flip" hidden>Switch camera</button>
+<label class="shutter__timer"><input type="checkbox" id="timer"> 3-second timer</label>
+<p class="shutter__hint" id="capture-hint">Choose an overlay first.</p>
 </div>
-</fieldset>
+</figure>
+</section>
+<details class="step finish">
+<summary><span class="step__no">3</span> Finishing touches <span class="finish__opt">headline and printing process, optional</span></summary>
 <div class="field field--headline">
 <label for="headline">Headline (optional)</label>
 <input id="headline" name="headline" type="text" maxlength="80" autocomplete="off" placeholder="Cat Launched Into Orbit, Crowds Cheer">
@@ -56,17 +70,21 @@ ${[['none', 'Plain'], ['sepia', 'Sepia'], ['mono', 'Wire photo'], ['halftone', '
 </div>
 <p class="field__hint" id="process-hint">Applied to the finished photograph by the press. The halftone dots only appear in the final print.</p>
 </fieldset>
-<div class="offer">
-<div class="offer__text"><strong>Special Offer</strong><span>One photograph, postpaid, entirely free.</span></div>
-<div class="offer__actions">
-<button type="button" id="capture" class="btn btn--primary" disabled>Take photo</button>
+</details>
+<section class="result" id="result" aria-labelledby="result-title" tabindex="-1" hidden>
+<h2 class="result__title" id="result-title">Hot off the press</h2>
+<img id="result-img" width="320" height="240" alt="Your new photograph">
+<div class="result__actions">
+<a class="btn btn--primary" id="result-view" href="/">View in the gallery</a>
+<button type="button" class="btn" id="result-again">Take another</button>
 </div>
-<div class="upload">
-<label for="image">No webcam? Upload a PNG instead</label>
-<div class="upload__row"><input type="file" id="image" name="image" accept="image/png"><button type="submit" class="btn">Upload</button></div>
+</section>
+<section class="upload" id="upload-card" aria-labelledby="upload-title">
+<div class="upload__text"><strong id="upload-title">No webcam? Upload a picture</strong><span>Choose an overlay above, pick a PNG, and it appears in the viewfinder so you can place the overlay.</span></div>
+<label for="image">PNG file</label>
+<div class="upload__row"><input type="file" id="image" name="image" accept="image/png"><button type="submit" class="btn" id="upload-send">Upload</button><button type="button" class="btn" id="upload-clear" hidden>Use the camera instead</button></div>
 <p class="field__hint">PNG only, up to 8 MB. It is cropped to 4:3 and the overlay is added on the server.</p>
-</div>
-</div>
+</section>
 </form>
 <canvas id="snapshot" width="640" height="480" hidden></canvas>
 </section>

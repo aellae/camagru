@@ -27,9 +27,29 @@
     scale: document.getElementById('place-scale')
   };
   var headlineInput = document.getElementById('headline');
+  var hint = document.getElementById('capture-hint');
+  var dragHint = document.getElementById('drag-hint');
+  var countdown = document.getElementById('countdown');
+  var flash = document.getElementById('flash');
+  var timer = document.getElementById('timer');
+  var fileInput = document.getElementById('image');
+  var uploadPreview = document.getElementById('upload-preview');
+  var uploadCard = document.getElementById('upload-card');
+  var uploadSend = document.getElementById('upload-send');
+  var uploadClear = document.getElementById('upload-clear');
+  var result = document.getElementById('result');
+  var resultImg = document.getElementById('result-img');
+  var resultView = document.getElementById('result-view');
+  var resultAgain = document.getElementById('result-again');
+  var cameraFailed = false;
+  var uploadUrl = null;
+  var hintShown = false;
+  var counting = false;
   var WIDTH = canvas.width;
   var HEIGHT = canvas.height;
   var stream = null;
+  var facing = 'user';
+  var flip = document.getElementById('flip');
   var busy = false;
 
   function selectedOverlay() {
@@ -47,7 +67,24 @@
     preview.hidden = !overlay;
     placer.hidden = !overlay;
     if (overlay) preview.src = '/overlays/' + overlay.value + '.png';
-    capture.disabled = !(overlay && stream) || busy;
+    var picked = !!uploadUrl;
+    video.hidden = picked;
+    uploadPreview.hidden = !picked;
+    uploadClear.hidden = !picked;
+    capture.disabled = !(overlay && stream) || picked || busy || counting;
+    uploadSend.disabled = !(overlay && picked) || busy;
+    if (overlay && !hintShown && !dragHint.dataset.done) {
+      hintShown = true;
+      dragHint.hidden = false;
+      setTimeout(function () { dragHint.hidden = true; dragHint.dataset.done = '1'; }, 5000);
+    }
+    if (busy) hint.textContent = 'Developing\u2026';
+    else if (counting) hint.textContent = 'Hold still\u2026';
+    else if (picked) hint.textContent = overlay ? 'Place the overlay, then press Upload below.' : 'Choose an overlay first, then press Upload below.';
+    else if (!overlay) hint.textContent = 'Choose an overlay first.';
+    else if (cameraFailed) hint.textContent = 'No camera. Upload a PNG instead, further down.';
+    else if (!stream) hint.textContent = 'Waiting for the camera\u2026';
+    else hint.textContent = 'Ready when you are.';
   }
 
   form.addEventListener('change', function (event) {
@@ -56,11 +93,14 @@
 
   function startCamera() {
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+      cameraFailed = true;
       setStatus('This browser cannot open a camera. Upload a PNG instead.');
+      uploadCard.classList.add('upload--attention');
+      sync();
       return;
     }
     navigator.mediaDevices
-      .getUserMedia({ video: { width: { ideal: WIDTH }, height: { ideal: HEIGHT }, facingMode: 'user' }, audio: false })
+      .getUserMedia({ video: { width: { ideal: WIDTH }, height: { ideal: HEIGHT }, facingMode: facing }, audio: false })
       .then(function (media) {
         stream = media;
         video.srcObject = media;
@@ -68,16 +108,43 @@
       })
       .then(function () {
         setStatus('');
+        frame.classList.toggle('viewfinder__frame--rear', facing !== 'user');
         sync();
+        offerFlip();
       })
       .catch(function () {
         stream = null;
+        if (facing !== 'user') { // no rear camera after all: go back to the front one
+          facing = 'user';
+          startCamera();
+          return;
+        }
+        cameraFailed = true;
         setStatus('The camera is not available. Allow access in your browser, or upload a PNG instead.');
+        uploadCard.classList.add('upload--attention');
         sync();
       });
   }
 
   // The live view approximates each printing process with a CSS filter. The real one runs on the server.
+  // Phones with more than one camera get a button to switch between front and back.
+  function offerFlip() {
+    if (!navigator.mediaDevices.enumerateDevices) return;
+    navigator.mediaDevices.enumerateDevices().then(function (devices) {
+      var cameras = devices.filter(function (d) { return d.kind === 'videoinput'; });
+      flip.hidden = cameras.length < 2;
+    }).catch(function () {});
+  }
+
+  flip.addEventListener('click', function () {
+    if (busy || counting) return;
+    facing = facing === 'user' ? 'environment' : 'user';
+    if (stream) stream.getTracks().forEach(function (track) { track.stop(); });
+    stream = null;
+    sync();
+    startCamera();
+  });
+
   var LOOKS = { none: '', sepia: 'sepia(1)', mono: 'grayscale(1) contrast(1.15)', halftone: 'grayscale(1) contrast(1.8)' };
   var frame = document.querySelector('.viewfinder__frame');
   form.addEventListener('change', function (event) {
@@ -206,8 +273,10 @@
     }
     var context = canvas.getContext('2d');
     context.save();
-    context.translate(WIDTH, 0);
-    context.scale(-1, 1);
+    if (facing === 'user') {
+      context.translate(WIDTH, 0);
+      context.scale(-1, 1);
+    }
     context.drawImage(video, (vw - sw) / 2, (vh - sh) / 2, sw, sh, 0, 0, WIDTH, HEIGHT);
     context.restore();
     return new Promise(function (resolve) {
@@ -261,40 +330,54 @@
     empty.hidden = true;
   }
 
-  capture.addEventListener('click', function () {
+  function reducedMotion() {
+    return window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  }
+
+  function showResult(photo) {
+    resultImg.src = photo.url;
+    resultView.href = '/gallery/' + photo.id;
+    result.hidden = false;
+    result.scrollIntoView({ behavior: reducedMotion() ? 'auto' : 'smooth', block: 'center' });
+    result.focus();
+  }
+
+  // Sends one picture (a webcam frame or the chosen file) to the press and shows the outcome.
+  function send(blob, name) {
     var overlay = selectedOverlay();
-    if (!overlay || !stream || busy) return;
+    if (!overlay || busy) return;
     busy = true;
     sync();
-    setStatus('Developing your photograph…');
-
-    snapshot()
-      .then(function (blob) {
-        var data = new FormData();
-        data.append('overlay', overlay.value);
-        data.append('headline', headlineInput.value);
-        data.append('filter', form.querySelector('input[name="filter"]:checked').value);
-        data.append('cx', fields.cx.value);
-        data.append('cy', fields.cy.value);
-        data.append('scale', fields.scale.value);
-        data.append('image', blob, 'capture.png');
-        return fetch(endpoint, {
-          method: 'POST',
-          headers: { 'X-CSRF-Token': csrf, Accept: 'application/json' },
-          credentials: 'same-origin',
-          body: data
-        });
-      })
+    setStatus('Developing your photograph\u2026');
+    var data = new FormData();
+    data.append('overlay', overlay.value);
+    data.append('headline', headlineInput.value);
+    data.append('filter', form.querySelector('input[name="filter"]:checked').value);
+    data.append('cx', fields.cx.value);
+    data.append('cy', fields.cy.value);
+    data.append('scale', fields.scale.value);
+    data.append('image', blob, name);
+    return fetch(endpoint, {
+      method: 'POST',
+      headers: { 'X-CSRF-Token': csrf, Accept: 'application/json' },
+      credentials: 'same-origin',
+      body: data
+    })
       .then(function (response) {
-        return response.json().then(function (body) {
-          if (!response.ok) throw new Error(body.error || 'The press jammed. Please try again.');
-          return body;
-        });
+        return response.json().then(
+          function (body) {
+            if (!response.ok) throw new Error(body.error || 'The press jammed. Please try again.');
+            return body;
+          },
+          function () { throw new Error('The press jammed. Please try again.'); }
+        );
       })
       .then(function (photo) {
         addPhoto(photo);
         headlineInput.value = '';
-        setStatus('Photograph filed. It is now in the public gallery.');
+        setStatus('');
+        clearUpload();
+        showResult(photo);
       })
       .catch(function (error) {
         setStatus(error.message || 'The press jammed. Please try again.');
@@ -303,13 +386,113 @@
         busy = false;
         sync();
       });
+  }
+
+  function shoot() {
+    if (!selectedOverlay() || !stream || busy) return;
+    if (!reducedMotion()) {
+      flash.classList.remove('viewfinder__flash--go');
+      void flash.offsetWidth; // restart the animation
+      flash.classList.add('viewfinder__flash--go');
+    }
+    snapshot().then(function (blob) { send(blob, 'capture.png'); });
+  }
+
+  capture.addEventListener('click', function () {
+    if (!selectedOverlay() || !stream || busy || counting) return;
+    result.hidden = true;
+    if (!timer.checked) {
+      shoot();
+      return;
+    }
+    var left = 3;
+    counting = true;
+    countdown.textContent = String(left);
+    countdown.hidden = false;
+    sync();
+    var tick = setInterval(function () {
+      left -= 1;
+      if (left > 0) {
+        countdown.textContent = String(left);
+        return;
+      }
+      clearInterval(tick);
+      countdown.hidden = true;
+      counting = false;
+      sync();
+      shoot();
+    }, 1000);
   });
+
+  resultAgain.addEventListener('click', function () {
+    result.hidden = true;
+    frame.scrollIntoView({ behavior: reducedMotion() ? 'auto' : 'smooth', block: 'center' });
+  });
+
+  // --- Upload: show the chosen PNG in the viewfinder so the overlay can be placed on it ----------
+  function clearUpload() {
+    if (uploadUrl) URL.revokeObjectURL(uploadUrl);
+    uploadUrl = null;
+    uploadPreview.removeAttribute('src');
+    fileInput.value = '';
+    sync();
+  }
+
+  fileInput.addEventListener('change', function () {
+    var file = fileInput.files && fileInput.files[0];
+    if (uploadUrl) URL.revokeObjectURL(uploadUrl);
+    uploadUrl = file && window.URL && URL.createObjectURL ? URL.createObjectURL(file) : null;
+    if (uploadUrl) {
+      uploadPreview.src = uploadUrl;
+      result.hidden = true;
+      frame.scrollIntoView({ behavior: reducedMotion() ? 'auto' : 'smooth', block: 'center' });
+    }
+    sync();
+  });
+
+  uploadClear.addEventListener('click', clearUpload);
+
+  form.addEventListener('submit', function (event) {
+    var file = fileInput.files && fileInput.files[0];
+    if (!file || !window.fetch || !window.FormData) return; // plain form post still works
+    event.preventDefault();
+    if (!selectedOverlay()) {
+      setStatus('Choose an overlay first.');
+      return;
+    }
+    send(file, file.name);
+  });
+
+  // First press turns Delete into "Really delete?" with a Cancel beside it; it relaxes after 5 seconds.
+  function arm(form) {
+    var button = form.querySelector('.shot__delete');
+    var cancel = document.createElement('button');
+    cancel.type = 'button';
+    cancel.className = 'shot__delete';
+    cancel.textContent = 'Cancel';
+    var timeout;
+    function disarm() {
+      clearTimeout(timeout);
+      form.classList.remove('armed');
+      button.classList.remove('shot__delete--arm');
+      button.textContent = 'Delete';
+      if (cancel.parentNode) cancel.parentNode.removeChild(cancel);
+    }
+    form.classList.add('armed');
+    button.classList.add('shot__delete--arm');
+    button.textContent = 'Really delete?';
+    cancel.addEventListener('click', disarm);
+    form.appendChild(cancel);
+    timeout = setTimeout(disarm, 5000);
+    setStatus('Press "Really delete?" to remove it for good.');
+  }
 
   // Deleting a photograph (server-rendered or newly added): ask first, then remove it from the list without reloading.
   list.addEventListener('submit', function (event) {
     var form = event.target;
-    if (form.dataset.confirm && !window.confirm(form.dataset.confirm)) {
+    if (form.dataset.confirm && !form.classList.contains('armed')) {
       event.preventDefault();
+      arm(form);
       return;
     }
     if (!window.ajaxForm) return; // plain form post still works
