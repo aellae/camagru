@@ -115,3 +115,14 @@ test('phone layout: the viewfinder fits the screen width', async ({ page }) => {
   const box = await page.locator('.viewfinder__frame').boundingBox();
   expect(box.width).toBeLessThanOrEqual(390);
 });
+
+test('a non-PNG file is refused when chosen, with a visible notice, and Upload stays off', async ({ page }) => {
+  await page.goto('/studio');
+  expect(await page.evaluate(() => scrollY)).toBe(0); // the page does not jump on load
+  await pick(page, 'Border');
+  await page.locator('#image').setInputFiles({ name: 'doc.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4') });
+  await expect(page.locator('#upload-error')).toContainText('PNG files only');
+  await expect(page.locator('#upload-send')).toBeDisabled();
+  await expect(page.locator('#upload-preview')).toBeHidden();
+  await expect(page.locator('#upload-name')).toHaveText('No file chosen');
+});

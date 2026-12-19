@@ -38,6 +38,8 @@
   var uploadName = document.getElementById('upload-name');
   var uploadSend = document.getElementById('upload-send');
   var uploadClear = document.getElementById('upload-clear');
+  var uploadError = document.getElementById('upload-error');
+  var MAX_UPLOAD = 8 * 1024 * 1024;
   var result = document.getElementById('result');
   var resultImg = document.getElementById('result-img');
   var resultView = document.getElementById('result-view');
@@ -78,6 +80,8 @@
     video.hidden = picked;
     uploadPreview.hidden = !picked;
     uploadClear.hidden = !picked;
+    capture.textContent = busy ? 'Developing\u2026' : 'Take photo';
+    capture.title = overlay ? '' : 'Choose an overlay first';
     capture.disabled = !overlay || !stream || picked || busy || counting;
     uploadSend.disabled = !overlay || !picked || busy;
     if (overlay && !hintShown && !dragHint.dataset.done) {
@@ -156,7 +160,7 @@
   var LOOKS = { none: 'none', sepia: 'sepia(1)', mono: 'grayscale(1) contrast(1.15)', halftone: 'grayscale(1) contrast(1.8)' };
   var frame = document.querySelector('.viewfinder__frame');
   form.addEventListener('change', function (event) {
-    if (event.target.name === 'filter') frame.style.setProperty('--look', LOOKS[event.target.value] || 'none');
+    if (event.target.name === 'filter') { frame.style.setProperty('--look', LOOKS[event.target.value] || 'none'); frame.dataset.process = event.target.value; }
   });
 
   // --- Overlay placement ---------------------------------------------------------------------
@@ -359,6 +363,7 @@
   function send(blob, name) {
     if (busy) return;
     busy = true;
+    showUploadError('');
     sync();
     setStatus('Developing your photograph\u2026');
     var data = new FormData();
@@ -392,7 +397,9 @@
         showResult(photo);
       })
       .catch(function (error) {
-        setStatus(error.message || 'The press jammed. Please try again.');
+        var message = error.message || 'The press jammed. Please try again.';
+        if (blob instanceof File) showUploadError(message);
+        setStatus(blob instanceof File ? '' : message);
       })
       .then(function () {
         busy = false;
@@ -413,6 +420,7 @@
   capture.addEventListener('click', function () {
     if (!stream || busy || counting) return;
     result.hidden = true;
+    setStatus('');
     if (!timer.checked) {
       shoot();
       return;
@@ -451,8 +459,23 @@
     sync();
   }
 
+  function showUploadError(text) {
+    uploadError.textContent = text;
+    uploadError.hidden = !text;
+  }
+
   fileInput.addEventListener('change', function () {
     var file = fileInput.files && fileInput.files[0];
+    showUploadError('');
+    if (file && file.type !== 'image/png') {
+      fileInput.value = '';
+      file = null;
+      showUploadError('PNG files only. Please choose a .png picture.');
+    } else if (file && file.size > MAX_UPLOAD) {
+      fileInput.value = '';
+      file = null;
+      showUploadError('That picture is over 8 MB. Please choose a smaller one.');
+    }
     if (uploadUrl) URL.revokeObjectURL(uploadUrl);
     uploadUrl = file && window.URL && URL.createObjectURL ? URL.createObjectURL(file) : null;
     if (uploadUrl) {
@@ -468,6 +491,7 @@
 
   form.addEventListener('submit', function (event) {
     var file = fileInput.files && fileInput.files[0];
+    if (!file && !uploadUrl) showUploadError('Choose a PNG file first.');
     if (!file || !window.fetch || !window.FormData) return; // plain form post still works
     event.preventDefault();
     send(file, file.name);
@@ -514,6 +538,7 @@
         count.textContent = String(list.children.length);
         empty.hidden = list.children.length > 0;
         setStatus('Photograph deleted.');
+        setTimeout(function () { if (status.textContent === 'Photograph deleted.') setStatus(''); }, 3000);
       })
       .catch(function (error) { setStatus(error.message); });
   });

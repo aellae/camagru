@@ -33,18 +33,18 @@ ${overlays.map((o) => html`<label class="overlay"><input type="radio" name="over
 </div>
 </fieldset>
 <section class="step" aria-labelledby="step-look">
-<h2 class="step__title" id="step-look"><span class="step__no">2</span> Printing process</h2>
+<h2 class="step__title" id="step-look"><span class="step__no">2</span> Headline and printing process</h2>
 <div class="field field--headline">
 <label for="headline">Headline (optional)</label>
 <input id="headline" name="headline" type="text" maxlength="80" autocomplete="off" placeholder="Cat Launched Into Orbit, Crowds Cheer">
 <p class="field__hint">A newspaper-style headline for your photograph, up to 80 characters.</p>
 </div>
 <fieldset class="process">
-<legend>Printing Process</legend>
+<legend class="vh">Printing process</legend>
 <div class="process__row">
 ${[['none', 'Plain'], ['sepia', 'Sepia'], ['mono', 'Wire photo'], ['halftone', 'Halftone']].map(([value, label]) => html`<label class="process__option"><input type="radio" name="filter" value="${value}"${value === 'none' ? ' checked' : ''}><span>${label}</span></label>`)}
 </div>
-<p class="field__hint" id="process-hint">The viewfinder shows the process live, and the press applies it to the finished photograph. Choose before you shoot.</p>
+<p class="field__hint" id="process-hint">The viewfinder shows an approximate preview; the press applies the real process, with its own dot screen, to the finished photograph.</p>
 </fieldset>
 </section>
 <section class="step" aria-labelledby="step-pose">
@@ -66,7 +66,7 @@ ${[['none', 'Plain'], ['sepia', 'Sepia'], ['mono', 'Wire photo'], ['halftone', '
 <button type="button" class="btn" id="overlay-reset">Reset position</button>
 </div>
 <div class="shutter">
-<button type="button" id="capture" class="btn btn--primary" disabled>Take photo</button>
+<button type="button" id="capture" class="btn btn--primary" disabled title="Choose an overlay first">Take photo</button>
 <button type="button" class="btn" id="flip" hidden>Switch camera</button>
 <label class="shutter__timer"><input type="checkbox" id="timer"> 3-second timer</label>
 <p class="shutter__hint" id="capture-hint">Choose an overlay to begin.</p>
@@ -85,6 +85,7 @@ ${[['none', 'Plain'], ['sepia', 'Sepia'], ['mono', 'Wire photo'], ['halftone', '
 <section class="upload" id="upload-card" aria-labelledby="upload-title">
 <div class="upload__text"><strong id="upload-title">Or upload a picture</strong><span>Choose an overlay first, then pick a PNG: it appears in the viewfinder with the overlay on it.</span></div>
 <div class="upload__row"><label class="btn filebtn" for="image">Choose PNG file</label><input class="filebtn__input" type="file" id="image" name="image" accept="image/png"><span class="upload__name" id="upload-name">No file chosen</span><button type="submit" class="btn" id="upload-send">Upload</button><button type="button" class="btn" id="upload-clear" hidden>Use the camera instead</button></div>
+<p class="upload__error" id="upload-error" role="alert" hidden></p>
 <p class="field__hint">PNG only, up to 8 MB. It is cropped to 4:3 and the overlay is added on the server.</p>
 </section>
 </form>

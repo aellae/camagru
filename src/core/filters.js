@@ -22,7 +22,7 @@ function mono({ data }) {
 
 const INK = [42, 31, 22];      // #2A1F16, the newspaper's ink
 const PAPER = [243, 235, 214]; // #F3EBD6, its paper
-const CELL = 7;                // distance between dots, in pixels
+const CELL = 4;                // distance between dots, in pixels
 
 // Newspaper halftone: a 45 degree grid of round ink dots whose size follows the darkness of the
 // picture around each dot. Edges are anti-aliased by coverage.

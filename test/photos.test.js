@@ -52,7 +52,7 @@ test('studio page: overlays, disabled capture button, upload fallback, script, t
   const page = (await b.request('/studio')).text;
   assert.equal((page.match(/name="overlay"/g) || []).length, 5); // no "No overlay" choice
   assert.doesNotMatch(page, /name="overlay"[^>]*checked/); // nothing preselected, so capture starts disabled
-  assert.match(page, /<button type="button" id="capture" class="btn btn--primary" disabled>/);
+  assert.match(page, /<button type="button" id="capture" class="btn btn--primary" disabled title="Choose an overlay first">/);
   assert.match(page, /<input class="filebtn__input" type="file" id="image" name="image" accept="image\/png">/);
   assert.match(page, /<form id="studio-form" action="\/photos" method="post" enctype="multipart\/form-data">/);
   assert.match(page, /<script src="\/js\/studio.js" defer><\/script>/);
