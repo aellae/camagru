@@ -83,9 +83,9 @@ Fallback if this gets too heavy: switch to PHP 8, where GD, PDO, `mail()`, and `
 - [x] Try attacking it yourself: `' OR 1=1`, `<script>`, tampered POST, direct URL access to private pages, uploading a `.php` file
 - Notes: throttling is in-memory (`src/core/throttle.js`): login misses per address+username (5/15 min) and per address (50), forgot/resend per address and per email, register, profile password prompts, comments, photo creation. Attack checks live in `test/security.test.js`. Uploads stay outside the web root (`storage/uploads`) and are served only if in the DB. Nothing is committed yet, so history cannot contain secrets, but check again before the first commit.
 
-## Phase 6: Polish and defense prep (≈ 1 day) ✅ except Firefox
+## Phase 6: Polish and defense prep (≈ 1 day) ✅
 - [x] Open browser console on every page and flow: zero errors/warnings; check server logs too
-- [x] Test at mobile widths (375px, no horizontal overflow) in Chrome. **Firefox not tested yet: do it by hand**
+- [x] Test at mobile widths (375px, no horizontal overflow) in Chrome and Firefox 162 (full flow, scripted, clean console in both)
 - [x] Test the full flow from a clean `docker compose up` on a fresh clone (no `.env` needed)
 - [x] README: how to run, env vars, project structure
 - [x] Confirm `package.json` has zero dependencies and every Node API used has a PHP stdlib equivalent (rule from the subject); prepare this justification for the defense

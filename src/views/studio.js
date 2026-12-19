@@ -23,7 +23,7 @@ export const studioPage = (ctx, { overlays, photos }) => layout({
 <section class="studio__main" aria-label="Camera and overlays">
 <figure class="viewfinder">
 <div class="viewfinder__frame">
-<video id="camera" autoplay playsinline muted></video>
+<video id="camera" autoplay playsinline muted disablepictureinpicture></video>
 <img id="overlay-preview" alt="Overlay. Drag to move it. Use the arrow keys to move and plus or minus to resize." hidden width="640" height="480" tabindex="0">
 <p class="viewfinder__status" id="status" role="status" aria-live="polite">Starting the camera&hellip;</p>
 </div>

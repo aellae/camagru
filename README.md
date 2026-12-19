@@ -83,7 +83,7 @@ test/                node:test suites
 - *Final image made server-side:* `POST /photos` receives the raw frame, then `composePhoto` crops, resizes, overlays and encodes it (`src/core/image.js`). The browser only sends the camera frame and the overlay name.
 - *Capture button inactive until an overlay is chosen:* `public/js/studio.js` keeps `disabled` set. The server also rejects a missing or unknown overlay.
 - *Quiet consoles:* mistyped forms re-render with status 200 (browsers log every 4xx page as an error). Genuine faults keep real statuses (404, 403 CSRF, 429 lockout). The server logs only unexpected 500s.
-- *Browsers:* tested in current Chrome. The code uses `fetch`, `canvas.toBlob` and CSS grid, so it targets current browsers rather than Chrome 46 or Firefox 41.
+- *Browsers:* the full flow (sign up to log out, studio capture and placement, gallery, AJAX, member pages) was run in Chrome and in Firefox 162 with a clean console in both. The code uses `fetch`, `canvas.toBlob` and CSS grid, so it targets current browsers rather than Chrome 46 or Firefox 41.
 
 ## Defense checklist
 
@@ -96,7 +96,7 @@ Tick these off in order before the evaluation. Everything is checked against sub
 - [ ] `npm test` passes (164 tests).
 - [ ] Open http://localhost:8088 and http://localhost:8025 (the mail catcher) side by side, with the browser console open.
 - [ ] Have a second browser profile or a private window ready, to play a second user.
-- [ ] Open Firefox once yourself and click through the flow below. It has not been tested by the author.
+- [ ] Open Firefox yourself and click through the flow below once. The author ran the whole flow in Firefox 162 and current Chrome, driven by script with a fake camera, with a clean console in both. A real webcam and a human click-through are still worth five minutes.
 
 ### Mandatory part, with how to show each point
 | Subject requirement | Show it |
@@ -141,7 +141,7 @@ Tick these off in order before the evaluation. Everything is checked against sub
 - **Why your own PNG decoder?** There is no image library in Node's core, and no third-party libraries are allowed. PHP's GD would do this in a few lines. Ours is tested against files built independently (`test/png.test.js`).
 - **Why do wrong passwords return a normal page (HTTP 200) instead of 401?** Browsers print every 4xx page in the console as an error, and the subject forbids console errors. Real faults still use real status codes.
 - **Why are likes and comments plain forms when AJAX exists?** The site works without JavaScript. AJAX is layered on top.
-- **What is not covered?** Firefox was not tested by the author. The rate limits live in memory and reset on restart. Chrome 46 and Firefox 41 are not realistic targets for `fetch`, `canvas.toBlob` and CSS grid, so the code targets current browsers.
+- **What is not covered?** Testing used a fake camera, not a real webcam, and the browsers were driven by script. The rate limits live in memory and reset on restart. Chrome 46 and Firefox 41 are not realistic targets for `fetch`, `canvas.toBlob` and CSS grid, so the code targets current browsers.
 - **Which bonuses count?** Live overlay preview, AJAX, infinite scroll, social sharing, move and resize the overlay, printing processes (sepia, wire photo, halftone), headlines, public profile pages and "most applauded this week". Each one works end to end and has tests. All are listed under "Bonus" below.
 
 ### Handy commands
