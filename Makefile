@@ -27,7 +27,7 @@ ps:
 logs:
 	$(COMPOSE) logs -f
 
-# Create the demo account (demo / Demo-Pass123) in the running stack. Development only.
+# Create the demo accounts (demo and reader, password Password123!) in the running stack. Development only.
 seed:
 	$(COMPOSE) exec web $(NODE) src/seed.js
 
@@ -55,7 +55,7 @@ check: test e2e
 help:
 	@echo "make          build and start the stack (app :8088, mail :8025)"
 	@echo "make dev      run the app on the host with --watch (app :$(DEV_PORT))"
-	@echo "make seed     create the demo account in the running stack"
+	@echo "make seed     create the demo accounts in the running stack"
 	@echo "make ps       container status"
 	@echo "make logs     follow container logs"
 	@echo "make test     unit tests (node:test)"

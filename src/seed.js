@@ -10,15 +10,24 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { randomBytes } from 'node:crypto';
 
-// Demo account for trying the app without the email confirmation step. Development only: the
+// Demo accounts for trying the app without the email confirmation step. Development only: the
 // password is public, so never run this against a real deployment. Safe to run more than once.
-export const DEMO = { username: 'demo', email: 'demo@camagru.local', password: 'Demo-Pass123' };
+export const DEMO_PASSWORD = 'Password123!';
+export const DEMO_USERS = [
+  { username: 'demo', email: 'demo@camagru.local', password: DEMO_PASSWORD },
+  { username: 'reader', email: 'reader@camagru.local', password: DEMO_PASSWORD },
+];
 
+// Creates any missing demo account, confirmed. Returns the usernames it created.
 export async function seedDemo(db) {
-  if (findByUsername(db, DEMO.username)) return false;
-  const id = createUser(db, { username: DEMO.username, email: DEMO.email, passwordHash: await hashPassword(DEMO.password) });
-  db.run('UPDATE users SET verified = 1 WHERE id = ?', id);
-  return true;
+  const created = [];
+  for (const u of DEMO_USERS) {
+    if (findByUsername(db, u.username)) continue;
+    const id = createUser(db, { username: u.username, email: u.email, passwordHash: await hashPassword(u.password) });
+    db.run('UPDATE users SET verified = 1 WHERE id = ?', id);
+    created.push(u.username);
+  }
+  return created;
 }
 
 // ---- Demo photographs: small painted scenes, so the gallery has something in it. ----
@@ -59,13 +68,8 @@ const COMMENTS = ['A fine composition. The editor approves.', 'Stop the presses,
 
 export async function seedPhotos(db, uploadsDir) {
   if (db.get('SELECT COUNT(*) AS n FROM images').n > 0) return 0;
-  const demo = findByUsername(db, DEMO.username);
-  let reader = findByUsername(db, 'reader');
-  if (!reader) {
-    const id = createUser(db, { username: 'reader', email: 'reader@camagru.local', passwordHash: await hashPassword(DEMO.password) });
-    db.run('UPDATE users SET verified = 1 WHERE id = ?', id);
-    reader = { id };
-  }
+  await seedDemo(db);
+  const [demo, reader] = DEMO_USERS.map((u) => findByUsername(db, u.username));
   mkdirSync(uploadsDir, { recursive: true });
   const now = Date.now();
   PHOTOS.forEach((p, n) => {
@@ -90,5 +94,5 @@ if (import.meta.main) {
   const photos = await seedPhotos(db, cfg.uploadsDir);
   db.close();
   if (photos) console.log(`Added ${photos} demo photographs.`);
-  console.log(`${created ? 'Created' : 'Already exists'}: ${DEMO.username} / ${DEMO.password}`);
+  for (const u of DEMO_USERS) console.log(`${created.includes(u.username) ? 'Created' : 'Already exists'}: ${u.username} / ${u.password}`);
 }
