@@ -23,11 +23,23 @@ const rails = (user) => {
 <div class="memo"><h3 class="memo__title">Today&rsquo;s Index</h3><ul class="index"><li><a href="/">Gallery</a><span>Page 1</span></li><li><a href="${user ? '/studio' : '/register'}">${user ? 'The Studio' : 'Subscriptions'}</a><span>Page 2</span></li><li><a href="${user ? '/profile' : '/login'}">${user ? 'Your Account' : 'Sign In'}</a><span>Page 3</span></li></ul></div>
 <div class="memo"><h3 class="memo__title">Hints for Photographers</h3><p>Hold still. Count to three. Then blink.</p></div>
 <div class="memo"><h3 class="memo__title">Markets</h3><p>Cats: up. Selfies: steady. Blurry thumbs: down sharply.</p></div>
+<div class="memo"><h3 class="memo__title">Almanac</h3><p>Sunrise 08:02. Sunset 16:41. Best light for portraits: the hour after breakfast.</p></div>
+<div class="memo memo--ad"><p>Mr. Bellows&rsquo; Folding Cameras</p><p>&#10086; Fit in any pocket &#10086;</p></div>
+<div class="memo"><h3 class="memo__title">Weather at Sea</h3><p>Fair, with a chance of photobombs. Gulls to the east.</p></div>
+<div class="memo"><h3 class="memo__title">Chess Problem</h3><p>White to move and develop. Black to blink.</p></div>
+<div class="memo memo--ad"><p>Lost: one lens cap</p><p>Reward: a smile</p></div>
+<div class="memo memo--grow"><p>&#10086;</p></div>
 </aside>`,
     right: html`<aside class="rail rail--right" aria-label="Notices">
 <div class="memo memo--quote"><h3 class="memo__title">Quotation of the Day</h3><p>&ldquo;${quote}&rdquo;</p><p class="memo__by">&mdash; ${by}</p></div>
 <div class="memo"><h3 class="memo__title">Classifieds</h3><p><strong>FOR SALE:</strong> one top hat, lightly used in overlays.</p><p><strong>SITUATIONS VACANT:</strong> models, mascots and moustaches.</p></div>
 <div class="memo"><h3 class="memo__title">Obituaries</h3><p>The red-eye effect, who is survived by its many flashes.</p></div>
+<div class="memo memo--ad"><p>Madame Aperture</p><p>Portraits &middot; Miniatures &middot; Moustaches</p></div>
+<div class="memo"><h3 class="memo__title">Shipping News</h3><p>The Pixel arrived at noon with a cargo of overlays. The Shutter sails on the tide.</p></div>
+<div class="memo"><h3 class="memo__title">Lost &amp; Found</h3><p>Found: one good side. Owner may claim it in the Studio.</p></div>
+<div class="memo memo--ad"><p>Wanted</p><p>A steady hand and a patient sitter</p></div>
+<div class="memo"><h3 class="memo__title">Sport</h3><p>Blinking contest ends in a draw. Replay Thursday.</p></div>
+<div class="memo memo--grow"><p>&#10086;</p></div>
 </aside>`,
   };
 };
@@ -62,7 +74,7 @@ ${head}
   <filter id="rough" x="-2%" y="-2%" width="104%" height="104%"><feTurbulence type="fractalNoise" baseFrequency=".04" numOctaves="2" seed="3" result="t"/><feDisplacementMap in="SourceGraphic" in2="t" scale="1.5"/></filter>
   <filter id="newsprint" x="0" y="0" width="100%" height="100%" color-interpolation-filters="sRGB">
     <feColorMatrix type="matrix" values=".33 .59 .11 0 0  .33 .59 .11 0 0  .33 .59 .11 0 0  0 0 0 1 0"/>
-    <feComponentTransfer><feFuncR type="table" tableValues=".24 .33 .55 .80 .97 1"/><feFuncG type="table" tableValues=".17 .25 .46 .72 .91 .96"/><feFuncB type="table" tableValues=".11 .17 .33 .55 .74 .80"/></feComponentTransfer>
+    <feComponentTransfer><feFuncR type="table" tableValues=".32 .40 .58 .78 .92 .98"/><feFuncG type="table" tableValues=".22 .29 .47 .68 .84 .92"/><feFuncB type="table" tableValues=".14 .19 .32 .48 .62 .70"/></feComponentTransfer>
   </filter>
   <filter id="halftone" x="0" y="0" width="100%" height="100%" color-interpolation-filters="sRGB">
     <feColorMatrix type="saturate" values="0" result="grey"/>

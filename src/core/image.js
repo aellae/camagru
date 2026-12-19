@@ -1,5 +1,5 @@
 import { decodePng, encodePng } from './png.js';
-import { applyFilter } from './filters.js';
+import { applyFilter, autoLevels } from './filters.js';
 
 // Every stored photograph is exactly this size (4:3), whatever was uploaded.
 export const PHOTO_WIDTH = 640;
@@ -175,6 +175,7 @@ export function composePhoto(pngBytes, overlay, placement = DEFAULT_PLACEMENT, f
   const source = decodePng(pngBytes);
   flatten(source.data, [255, 255, 255]);
   const photo = coverResize(source, PHOTO_WIDTH, PHOTO_HEIGHT);
+  autoLevels(photo); // before the overlay, so the props keep their own colours
   if (overlay) overlayOver(photo, placeOverlay(overlay, placement)); // no overlay: a plain photograph
   applyFilter(photo, filter); // the printing process covers the whole finished picture
   return encodePng(photo, { alpha: false });

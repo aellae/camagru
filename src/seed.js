@@ -4,7 +4,7 @@ import { hashPassword } from './core/password.js';
 import { findByUsername, createUser } from './models/users.js';
 import { createImage } from './models/images.js';
 import { encodePng } from './core/png.js';
-import { applyFilter } from './core/filters.js';
+import { applyFilter, autoLevels } from './core/filters.js';
 import { PHOTO_WIDTH as W, PHOTO_HEIGHT as H } from './core/image.js';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -24,7 +24,7 @@ export async function seedDemo(db) {
 // ---- Demo photographs: small painted scenes, so the gallery has something in it. ----
 const mix = (a, b, t) => a.map((v, i) => Math.round(v + (b[i] - v) * t));
 
-function scene({ sky, ground, sun, hills, seed }) {
+export function scene({ sky, ground, sun, hills, seed }) {
   const data = new Uint8Array(W * H * 4);
   const put = (x, y, c) => { if (x >= 0 && x < W && y >= 0 && y < H) { const i = (y * W + x) * 4; data[i] = c[0]; data[i + 1] = c[1]; data[i + 2] = c[2]; data[i + 3] = 255; } };
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) put(x, y, mix(sky[0], sky[1], y / H));
@@ -43,7 +43,7 @@ function scene({ sky, ground, sun, hills, seed }) {
   return { width: W, height: H, data };
 }
 
-const PHOTOS = [
+export const PHOTOS = [
   { headline: 'Dawn Breaks Over Quiet Hills', filter: 'none', sky: [[250, 190, 120], [120, 150, 200]], ground: [40, 60, 50], sun: [470, 250, 34, [255, 240, 200]], hills: [[90, 110, 120], [60, 90, 85], [35, 60, 50]], seed: 1 },
   { headline: 'Harvest Moon Draws Crowds', filter: 'sepia', sky: [[20, 25, 60], [90, 80, 120]], ground: [10, 15, 25], sun: [200, 120, 42, [250, 245, 220]], hills: [[40, 45, 80], [25, 30, 55], [12, 15, 30]], seed: 2 },
   { headline: 'Storm Clears, Sun Returns', filter: 'mono', sky: [[90, 100, 130], [230, 210, 170]], ground: [50, 60, 40], sun: [330, 300, 28, [255, 250, 230]], hills: [[110, 120, 110], [80, 100, 70], [45, 65, 40]], seed: 3 },
@@ -52,6 +52,8 @@ const PHOTOS = [
   { headline: 'Local Lake Calm, Say Witnesses', filter: 'sepia', sky: [[130, 180, 220], [220, 235, 240]], ground: [30, 90, 110], sun: [400, 150, 30, [255, 250, 210]], hills: [[80, 120, 100], [50, 100, 110], [30, 80, 110]], seed: 6 },
   { headline: 'Midnight Special: The Town Sleeps', filter: 'mono', sky: [[5, 10, 35], [50, 60, 110]], ground: [5, 5, 15], sun: [90, 90, 18, [240, 240, 255]], hills: [[30, 35, 70], [18, 20, 45], [8, 8, 20]], seed: 7 },
 ];
+
+const levelled = (image) => { autoLevels(image); return image; };
 
 const COMMENTS = ['A fine composition. The editor approves.', 'Stop the presses, this is lovely.', 'I would frame this and hang it above the fireplace.', 'Splendid light!'];
 
@@ -67,7 +69,7 @@ export async function seedPhotos(db, uploadsDir) {
   mkdirSync(uploadsDir, { recursive: true });
   const now = Date.now();
   PHOTOS.forEach((p, n) => {
-    const png = encodePng(applyFilter(scene(p), p.filter), { alpha: false });
+    const png = encodePng(applyFilter(levelled(scene(p)), p.filter), { alpha: false });
     const filename = `${randomBytes(16).toString('hex')}.png`;
     writeFileSync(join(uploadsDir, filename), png);
     const id = createImage(db, { userId: n % 3 === 2 ? reader.id : demo.id, filename, headline: p.headline });

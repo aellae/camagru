@@ -664,3 +664,36 @@ body { background: #5e5039; background-image: none; }
 .plate > a::after { transition: opacity .25s; }
 .plate > a:hover img, .plate > a:focus-visible img { filter: none; mix-blend-mode: normal; }
 .plate > a:hover::after, .plate > a:focus-visible::after { opacity: 0; }
+
+/* ---- Gazette pass 6: density down the page, deeper tones, straight finish ---- */
+/* The wide plate stays wide; drop the older per-type overrides that fought it */
+.plate:nth-of-type(3n) img, .plate:nth-of-type(4n+1) img { aspect-ratio: revert-layer; }
+.plate:nth-child(7n+1) img { aspect-ratio: 16 / 9; }
+.plate:nth-child(4n+2):not(:nth-child(7n+1)) img { aspect-ratio: 3 / 4; }
+.plate:nth-child(4n+3):not(:nth-child(7n+1)) img { aspect-ratio: 1; }
+
+/* Ads are packed rather than stretched into empty frames */
+.filler { font-size: 14px; padding: 12px; justify-content: center; }
+.filler--cond { font-size: 22px; }
+.filler--orn { font-size: 22px; }
+.filler--slab { font-size: 17px; }
+.filler--inv h3 { font-size: 26px; }
+.filler--tiny { font-size: 13px; }
+.filler--rule { grid-column: 1 / -1; margin: 6px 0 0; padding: 6px 0 4px; border: 0; border-top: 4px double var(--ink); border-bottom: 1px solid var(--ink); font: 400 24px/1 var(--head); text-transform: uppercase; letter-spacing: .04em; }
+.filler--banner { grid-column: 1 / -1; flex-direction: row; align-items: center; justify-content: space-between; gap: 16px; border: 3px double var(--ink); padding: 14px 20px; text-align: center; }
+.filler--banner p { font: 900 17px/1.2 var(--head); text-transform: uppercase; letter-spacing: .06em; }
+
+/* Rails run the length of the page: ads in frames, the last box soaks up the rest */
+.page__grid { align-items: stretch; }
+.memo--ad { border: 3px double var(--ink); padding: 10px; text-align: center; font: italic 900 16px/1.2 var(--head); }
+.memo--grow { flex: 1; display: flex; align-items: flex-end; justify-content: center; font-size: 28px; color: var(--muted); border: 0; }
+
+/* Tones: lifted brown blacks, darker lights so pale scenes keep their range */
+.plate img, .print img, .shot img, .result img { filter: url(#newsprint) contrast(1.5) brightness(.9); }
+.plate > a:hover img, .plate > a:focus-visible img { filter: none; }
+
+/* Most Applauded keeps landscape plates; rails spread their boxes down the page */
+.applauded .plate:nth-child(n) img { aspect-ratio: 4 / 3; flex: none; }
+.applauded .plate > a { flex: none; }
+.rail { justify-content: space-between; }
+.memo--grow { flex: 0 0 auto; }

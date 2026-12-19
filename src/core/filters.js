@@ -72,6 +72,23 @@ function halftone({ width, height, data }) {
   }
 }
 
+// Levels: stretch the 1st..99th percentile of brightness to the full range, one mapping for all
+// channels so colours keep their hue. Rescues flat, pale or murky pictures; leaves good ones alone.
+export function autoLevels({ data }) {
+  const hist = new Uint32Array(256);
+  for (let i = 0; i < data.length; i += 4) hist[Math.round(luma(data[i], data[i + 1], data[i + 2]) * 255)]++;
+  const total = data.length / 4;
+  let lo = 0; let hi = 255; let acc = 0;
+  for (let v = 0; v < 256; v++) { acc += hist[v]; if (acc >= total * 0.01) { lo = v; break; } }
+  acc = 0;
+  for (let v = 255; v >= 0; v--) { acc += hist[v]; if (acc >= total * 0.01) { hi = v; break; } }
+  if (hi - lo < 12 || hi - lo > 215) return;
+  const scale = 255 / (hi - lo);
+  for (let i = 0; i < data.length; i += 4) {
+    for (let c = 0; c < 3; c++) data[i + c] = Math.max(0, Math.min(255, Math.round((data[i + c] - lo) * scale)));
+  }
+}
+
 const FILTERS = { sepia, mono, halftone };
 export const FILTER_NAMES = ['none', ...Object.keys(FILTERS)];
 

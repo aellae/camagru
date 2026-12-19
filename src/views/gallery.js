@@ -49,11 +49,17 @@ const FILLERS = [
   html`<p class="filler filler--cont">Continued on page 3 &rarr;</p>`,
 ];
 // Interleave ads with the stories; any left over follow, so a quiet day still fills the page.
+const ARCHIVE = html`<h3 class="filler filler--rule">From the Archive</h3>`;
+const BANNER = html`<aside class="filler filler--banner" aria-label="Advertisement"><span>&#10086;</span><p>THE CAMAGRU PRESS &mdash; Every photograph developed while you wait &mdash; Open daily in the Studio</p><span>&#10086;</span></aside>`;
 const withFillers = (cards) => {
   const out = [];
   let used = 0;
-  cards.forEach((c, i) => { out.push(c); if (i % 2 === 1 && used < FILLERS.length) out.push(FILLERS[used++]); });
-  return out.concat(FILLERS.slice(used));
+  cards.forEach((c, i) => {
+    if (i === 6 && cards.length > 6) out.push(ARCHIVE);
+    out.push(c);
+    if (i % 2 === 1 && used < FILLERS.length - 1) out.push(FILLERS[used++]);
+  });
+  return out.concat(FILLERS.slice(used, -1), [BANNER, FILLERS[FILLERS.length - 1]]);
 };
 
 // A grid of cards plus the pager and the infinite-scroll status line.
